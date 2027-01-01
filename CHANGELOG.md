@@ -8,5 +8,6 @@ All important changes are in this file. The format is [Keep a Changelog](https:/
 
 - `lap3d.source` gets single tables of the TII Racing dataset without the download of all 17 GB
 - Scene file with a reader in Python and in TypeScript
+- Measurement of the gates, the laps and the place on the track, with a repair for single bad rows of the motion capture
 - Web page that races each lap against the best lap in 3D, with a chase, a cockpit, a side and a track camera
 - List of all laps, and a report that shows the time lost from gate to gate
