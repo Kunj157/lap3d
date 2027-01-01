@@ -1,0 +1,53 @@
+name: Pages
+
+# Puts the viewer on GitHub Pages after each release.
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  build:
+    name: Build the viewer
+    runs-on: ubuntu-24.04
+    outputs:
+      ready: ${{ steps.scene.outputs.ready }}
+    steps:
+      - uses: actions/checkout@v7
+      - id: scene
+        run: test -f web/public/race.scene && echo "ready=true" >> "$GITHUB_OUTPUT" || echo "::notice::No scene file yet, nothing to deploy"
+      - if: steps.scene.outputs.ready
+        uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+      - if: steps.scene.outputs.ready
+        run: npm ci && npm run build
+        working-directory: web
+      - if: steps.scene.outputs.ready
+        uses: actions/upload-pages-artifact@v5
+        with:
+          path: web/dist
+
+  # A job of its own: right after the upload, GitHub sometimes does not list the files yet.
+  deploy:
+    name: Deploy the viewer
+    needs: build
+    if: needs.build.outputs.ready
+    runs-on: ubuntu-24.04
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}
+    steps:
+      - id: deploy
+        uses: actions/deploy-pages@v5
