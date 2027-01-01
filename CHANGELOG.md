@@ -4,6 +4,8 @@ All important changes are in this file. The format is [Keep a Changelog](https:/
 
 ## [Unreleased]
 
+## [0.1.0] - 2027-01-01
+
 ### Added
 
 - `lap3d.source` gets single tables of the TII Racing dataset without the download of all 17 GB

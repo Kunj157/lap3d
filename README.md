@@ -1,16 +1,65 @@
 # lap3d
 
-Shows real drone race laps in 3D and explains where and why each lap wins or loses time.
+Shows real drone race laps in 3D and where each lap loses time against the best one.
 
-The work on version 0.1.0 is in progress. There is no web page yet.
+**[Open the page](https://kunj157.github.io/lap3d/)**
 
-## Get the data
+[![A race drone in yellow chases the best lap through the gates](docs/preview.webp)](https://kunj157.github.io/lap3d/)
+
+The page has 43 laps from 6 flights of a human pilot, recorded with motion capture in a hall with 7 gates. Pick a lap and race it against the best one. The report shows the time lost from gate to gate.
+
+## How it works
+
+1. **Reader:** the program loads the tables of the race flights from the public dataset and checks each file.
+2. **Gates:** the markers on the gates give the position and the opening of each gate.
+3. **Laps:** a gate counts when the drone goes through its opening. Eight passes in the right order are one lap.
+4. **Comparison:** each point of a lap is matched with the point of the best lap at the same place on the track. The difference of the two times is the curve on the page.
+5. **Page:** a web page draws the hall, the drones and the report from one file of 0.4 MB.
+
+## Results
+
+| | |
+| --- | --- |
+| Best lap | 4.154 s (flight 16p, lap 4) |
+| Median lap | 4.679 s, 51 m |
+| Top speed | 21.0 m/s |
+| Best time of each part, added together | 3.885 s. Nobody flew this lap |
+
+`uv run python -m lap3d.build --numbers` prints these numbers.
+
+A second program that shares no code with this one found the same laps. Its lap times are equal to less than 1 ms.
+
+At a gate, the time difference on the page comes straight from the gate times. Between the gates it depends on the matching. To measure its error, each part of each lap was made slower by a known 0.1 s. In 99 % of the places the result was right within 4 ms. The largest error was 44 ms.
+
+`uv run python scripts/accuracy.py` repeats this test in about 1 minute.
+
+## Try it
+
+You need [uv](https://docs.astral.sh/uv/) and [Node.js](https://nodejs.org) 22.
 
 ```bash
-uv run python -m lap3d.source
+uv run python -m lap3d.build     # load the tables (90 MB) and write web/public/race.scene
+cd web
+npm ci
+npm run dev
 ```
 
-This loads the tables of the 12 race flights into `data/` (90 MB). The script reads only these files from the release and checks each one.
+## Limits
+
+- The report shows where a lap loses time, and not why. The causes are the next step.
+- The gates, their size and the movement of the drone are measured. The colours, the stands, the floor and the lights of the hall are made for the page.
+- All laps come from one pilot, one drone and one track.
+- The dataset also has an autonomous drone. The page does not show it: it flew a planned path on a track with slightly different gates, so a race between the two is not fair.
+
+## Plan until version 1.0.0
+
+| Version | Goal |
+| --- | --- |
+| 0.1 (done) | All laps in 3D, and the time lost from gate to gate |
+| 0.2 | Why a lap loses time: the line, the speed, the sticks |
+| 0.3 | The gates and the position of the drone from its camera |
+| 0.4 | The fastest lap that this drone can fly on this track |
+| 1.0.0 | The full way from a flight to the report, with a file format that stays |
 
 ## Checks
 
