@@ -42,7 +42,7 @@ def test_the_find_gates_result_does_not_depend_on_the_marker_order():
 
 
 def test_the_normal_points_the_way_of_most_passes():
-    backwards = flight(route([0, 6, 5, 4, 3, 2, 1, 0], [0.5 * i for i in range(8)]))
+    backwards = flight(route([0, 6, 5, 4, 3, 2, 1, 0], [0.5 * (i + 1) for i in range(8)]))
     gates = find_gates(backwards)
     for k, gate in enumerate(gates):
         np.testing.assert_allclose(gate.normal, -normals()[k], atol=1e-9)

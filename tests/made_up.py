@@ -42,19 +42,31 @@ def markers() -> np.ndarray:
 
 
 def route(gates: list[int], times: list[float], offsets: dict[int, float] | None = None) -> list[tuple]:
-    """Return the knots of a flight: the gate passes at the given times.
+    """Return the knots of a flight: the gate passes at the given times, the first one after time 0.
 
-    offsets maps a knot number to its distance to the left of the gate centre, in m. An offset larger than
+    The flight starts at time 0 on the side of the first gate that it comes from, and it ends 0.5 s after
+    the last pass on the side that it goes to. So every pass is a crossing, also the first and the last.
+    offsets maps a pass number to its distance to the left of the gate centre, in m. An offset larger than
     HALF puts the pass outside the opening.
     """
-    c, left = centres(), lefts()
+    if times[0] <= 0:
+        raise ValueError("the first pass must come after time 0")
+    c, left, normal = centres(), lefts(), normals()
     offsets = offsets or {}
-    return [
+    first, last = gates[0], gates[-1]
+    came_from = -np.sign(
+        (c[gates[1]] - c[first]) @ normal[first]
+    )  # the side of the first gate before the pass
+    goes_to = np.sign((c[last] - c[gates[-2]]) @ normal[last])  # the side of the last gate after the pass
+    lead_in = (0.0, c[first] + came_from * normal[first])
+    tail = (times[-1] + 0.5, c[last] + goes_to * normal[last])
+    passes = [
         (t, c[g] + offsets.get(k, 0.0) * left[g]) for k, (g, t) in enumerate(zip(gates, times, strict=True))
     ]
+    return [lead_in, *passes, tail]
 
 
-def lap_route(laps: int = 1, start: float = 0.0, parts: list[float] | None = None) -> list[tuple]:
+def lap_route(laps: int = 1, start: float = 1.0, parts: list[float] | None = None) -> list[tuple]:
     """Return the knots of flights with this many laps. Each lap flies the 7 parts in the given times (s)."""
     gates = list(range(7)) * laps + [0]
     parts = parts or [0.5] * 7 * laps
