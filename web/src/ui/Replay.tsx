@@ -1,5 +1,5 @@
 import { Info, List, Pause, Play, Rotate3d, Timer } from 'lucide-react'
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react'
 import { Clock } from '../scene/clock'
 import { speedDomain, speedGradient } from '../scene/colour'
 import { nearestToMedian } from '../scene/compare'
@@ -23,25 +23,38 @@ const BESIDE = '(min-width: 1180px)' // the side panel has its own place next to
 
 type Panel = 'laps' | 'report' | null
 
+const watchWidth = (call: () => void) => {
+  const query = matchMedia(BESIDE)
+  query.addEventListener('change', call)
+  return () => query.removeEventListener('change', call)
+}
+
 export function Replay({ scene }: { scene: Scene }) {
   const host = useRef<HTMLDivElement>(null)
   const stage = useRef<Stage | null>(null)
   const bar = useRef<HTMLElement>(null)
   const beside = useRef<HTMLDivElement>(null)
   const about = useRef<HTMLDialogElement>(null)
+  const nav = { laps: useRef<HTMLButtonElement>(null), report: useRef<HTMLButtonElement>(null) }
   const [drawn, setDrawn] = useState<Stage | null>(null)
   const [chosen, setChosen] = useState(() => nearestToMedian(scene.laps.map((lap) => lap.time)))
   const [view, setView] = useState<View | 'free'>('chase')
   const [turning, setTurning] = useState(false)
   const [panel, setPanel] = useState<Panel>(() => (matchMedia(BESIDE).matches ? 'laps' : null))
+  const lastPanel = useRef(panel)
+  const hasRoom = useSyncExternalStore(watchWidth, () => matchMedia(BESIDE).matches)
+  const covers = panel !== null && !hasRoom // the panel lies over the whole page
+  const [failed, setFailed] = useState(false)
+  const [reduced] = useState(() => matchMedia('(prefers-reduced-motion: reduce)').matches)
   const [clock] = useState(
     () =>
       new Clock({
         time: 0,
         duration: scene.laps[chosen].time,
         rate: 0.5,
-        playing: !matchMedia('(prefers-reduced-motion: reduce)').matches,
+        playing: !reduced,
         stopAt: null,
+        waited: 0,
       }),
   )
   const [playing, setPlaying] = useState(clock.state.playing)
@@ -51,7 +64,13 @@ export function Replay({ scene }: { scene: Scene }) {
   const best = scene.laps[scene.best]
 
   useEffect(() => {
-    const s = new Stage(host.current!, scene, chosen)
+    let s: Stage
+    try {
+      s = new Stage(host.current!, scene, chosen)
+    } catch (error) {
+      console.error(error)
+      return setFailed(true)
+    }
     stage.current = s
     setDrawn(s)
     if (import.meta.env.DEV) Object.assign(window, { stage: s, clock })
@@ -88,8 +107,20 @@ export function Replay({ scene }: { scene: Scene }) {
 
   const toggle = useCallback(() => {
     stage.current?.stopTurn()
-    clock.set({ playing: !clock.state.playing, stopAt: null })
+    const { playing, time, duration } = clock.state
+    clock.set({ playing: !playing, stopAt: null, time: !playing && time >= duration ? 0 : time })
   }, [clock])
+
+  useEffect(() => {
+    if (covers) beside.current?.querySelector('button')?.focus()
+  }, [covers, panel])
+
+  // The button that had the focus is gone with the panel, so the focus goes back to the button that opens it.
+  useEffect(() => {
+    const closed = panel === null ? lastPanel.current : null
+    lastPanel.current = panel
+    if (closed && document.activeElement === document.body) nav[closed].current?.focus()
+  }, [panel])
 
   useEffect(() => {
     const key = (e: KeyboardEvent) => {
@@ -105,7 +136,7 @@ export function Replay({ scene }: { scene: Scene }) {
 
   /** On a small screen the panel covers the stage, so it closes before something happens there. */
   const closeOver = () => {
-    if (!matchMedia(BESIDE).matches) setPanel(null)
+    if (covers) setPanel(null)
   }
   const choose = (index: number) => {
     closeOver()
@@ -138,11 +169,17 @@ export function Replay({ scene }: { scene: Scene }) {
     stage.current?.lookAround(() => setTurning(false))
   }
 
+  if (failed)
+    return (
+      <p className="status" role="alert">
+        This page needs WebGL 2 to draw the laps, and this browser does not have it
+      </p>
+    )
   return (
     <main className={panel ? 'with-panel' : undefined}>
-      <div ref={host} className="stage" />
+      <div ref={host} className="stage" inert={covers} />
       {drawn && <Tags stage={drawn} scene={scene} lap={lap} best={best} clock={clock} />}
-      <header>
+      <header inert={covers}>
         <div>
           <h1>lap3d</h1>
           <p>
@@ -151,11 +188,21 @@ export function Replay({ scene }: { scene: Scene }) {
           </p>
         </div>
         <nav>
-          <button className="text-button" aria-expanded={panel === 'laps'} onClick={() => setPanel((p) => (p === 'laps' ? null : 'laps'))}>
+          <button
+            ref={nav.laps}
+            className="text-button"
+            aria-expanded={panel === 'laps'}
+            onClick={() => setPanel((p) => (p === 'laps' ? null : 'laps'))}
+          >
             <List size={16} strokeWidth={1.5} />
             Laps
           </button>
-          <button className="text-button" aria-expanded={panel === 'report'} onClick={() => setPanel((p) => (p === 'report' ? null : 'report'))}>
+          <button
+            ref={nav.report}
+            className="text-button"
+            aria-expanded={panel === 'report'}
+            onClick={() => setPanel((p) => (p === 'report' ? null : 'report'))}
+          >
             <Timer size={16} strokeWidth={1.5} />
             Report
           </button>
@@ -166,13 +213,15 @@ export function Replay({ scene }: { scene: Scene }) {
         </nav>
       </header>
 
-      <section ref={bar} className="panel" aria-label="Replay">
+      <section ref={bar} className="panel" aria-label="Replay" inert={covers}>
         <div className="figures">
           <Figures lap={lap} best={best} isBest={chosen === scene.best} rate={scene.rate} clock={clock} />
-          <button className="turn" onClick={lookAround} aria-pressed={turning}>
-            <Rotate3d size={18} strokeWidth={1.5} />
-            {turning ? 'Stop' : 'Look around the drone'}
-          </button>
+          {!reduced && (
+            <button className="turn" onClick={lookAround}>
+              <Rotate3d size={18} strokeWidth={1.5} />
+              {turning ? 'Stop' : 'Look around the drone'}
+            </button>
+          )}
         </div>
         <div className="play">
           <button className="icon-button" onClick={toggle} aria-label={playing ? 'Pause' : 'Play'}>

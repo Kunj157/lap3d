@@ -143,7 +143,7 @@ header p { margin-top: 4px; color: var(--text); }
   .with-panel .panel { left: calc((100% - 344px) / 2); width: min(920px, 100% - 392px); }
 }
 @media (max-width: 1179px) {
-  .beside:not(:empty) { position: fixed; z-index: 1; inset: 0; background: var(--page); }
+  .beside:not(:empty) { position: fixed; z-index: 1; inset: 0; background: var(--page); pointer-events: auto; }
   .side-panel { width: min(480px, 100%); max-height: 100dvh; margin: 0 auto; padding: calc(16px + env(safe-area-inset-top)) 16px 32px; border: 0; border-radius: 0; }
 }
 @media (max-width: 760px) {

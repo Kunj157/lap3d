@@ -15,7 +15,7 @@ export function About({ dialog }: { dialog: RefObject<HTMLDialogElement | null> 
         </p>
         <h3>What you see</h3>
         <ul>
-          <li>The yellow drone flies the lap that you picked. The pale drone flies the best lap. Both start at gate 1 at the same moment.</li>
+          <li>The yellow drone flies the lap that you picked. The pale drone flies the best lap. Both start at gate 1 at the same moment. The pale drone waits there when its lap ends.</li>
           <li>The ribbon is the way of the lap. It tilts with the drone, and its colour is the speed.</li>
           <li>The curve below the numbers is the time lost against the best lap. Where it rises, the lap loses time.</li>
         </ul>

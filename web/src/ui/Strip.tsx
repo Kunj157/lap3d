@@ -62,6 +62,8 @@ export function Strip({ lap, best, rate, clock, onSeek }: Props) {
         const to = {
           ArrowLeft: now - KEY_STEP,
           ArrowRight: now + KEY_STEP,
+          ArrowDown: now - KEY_STEP,
+          ArrowUp: now + KEY_STEP,
           PageDown: now - KEY_STEP * 10,
           PageUp: now + KEY_STEP * 10,
           Home: 0,

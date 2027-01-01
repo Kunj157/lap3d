@@ -15,7 +15,8 @@ export function Report({ scene, lap, best, clock, onPart, onClose }: Props) {
   const bound = sumOfBestParts(scene.bestParts)
   const [now, setNow] = useState(0)
   useEffect(() => {
-    const show = () => setNow(lap.gateTimes.findLastIndex((t, k) => k < 7 && t <= clock.state.time + 1e-6))
+    // Exactly at a gate, the part before it counts, because a played part stops there.
+    const show = () => setNow(Math.max(lap.gateTimes.findLastIndex((t) => t < clock.state.time - 1e-6), 0))
     show()
     return clock.subscribe(show)
   }, [lap, clock])
