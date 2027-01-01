@@ -8,7 +8,7 @@ from scipy.spatial.transform import Rotation
 from lap3d.compare import (
     _accumulate,
     _arc_share,
-    _matched_rows,
+    _matched_shares,
     place_on_track,
     resample,
     time_difference,
@@ -106,8 +106,6 @@ def test_the_place_of_a_lap_against_itself_is_the_share_of_the_way():
     samples = placed(lap, lap)
     assert np.all(np.diff(samples.place) > 0)
     times = sample_times(samples)
-    for k in range(7):
-        assert np.interp(lap.gate_times[k] - lap.start, times, samples.place) == pytest.approx(k, abs=1e-9)
     mid = (lap.gate_times[2] + lap.gate_times[3]) / 2 - lap.start
     assert np.interp(mid, times, samples.place) == pytest.approx(2.5, abs=0.01)
 
@@ -183,9 +181,11 @@ def test_the_accumulated_cost_is_the_best_path_of_a_brute_force_search():
     np.testing.assert_allclose(_accumulate(cost), best, rtol=1e-12)
 
 
-def test_matching_a_row_to_itself_is_the_identity():
+def test_matching_a_path_to_itself_gives_its_own_share():
     rows = np.cumsum(np.random.default_rng(4).random((20, 3)), axis=0)
-    np.testing.assert_allclose(_matched_rows(rows, rows), np.arange(20), atol=1e-12)
+    share = _arc_share(rows)
+    values, _ = _matched_shares(rows, rows, share)
+    np.testing.assert_allclose(values, share, atol=1e-12)
 
 
 def test_the_arc_share_of_a_straight_path_is_the_fraction_of_its_length():
@@ -196,3 +196,67 @@ def test_the_arc_share_of_a_straight_path_is_the_fraction_of_its_length():
 def test_the_arc_share_of_a_path_that_does_not_move_is_even():
     still = np.zeros((4, 3))
     np.testing.assert_allclose(_arc_share(still), np.linspace(0.0, 1.0, 4))
+
+
+def phase_lap(shape=None, wiggle=None):
+    """Return a lap on the gate circle and its known place, as a function of the times of the samples.
+
+    The drone is at the gate angle at each gate pass. Inside part k its angle runs as shape[k](x) of the
+    part, where x runs from 0 to 1 over the part. Without a shape the angle is linear in time. The wiggle
+    adds a radial offset in m, as a function of the part and of x, so that the way is longer.
+    """
+    lap = lap_of(lap_route(parts=PARTS))
+    shape = shape or {}
+    g = np.asarray(lap.gate_times)
+
+    def at(times):
+        k = np.clip(np.searchsorted(g, times, side="right") - 1, 0, len(g) - 2)
+        x = (times - g[k]) / (g[k + 1] - g[k])
+        progress = x.copy()
+        for part, f in shape.items():
+            progress[k == part] = f(x[k == part])
+        return k, x, progress
+
+    t = lap.flight.time
+    k, x, progress = at(t)
+    radius = RADIUS + (wiggle(k, x) if wiggle else 0.0)
+    phi = (k + progress) * 2 * np.pi / 7
+    position = np.column_stack([radius * np.cos(phi), radius * np.sin(phi), np.full_like(t, 1.5)])
+    flight = replace(
+        lap.flight,
+        position=position,
+        velocity=np.gradient(position, t, axis=0),
+        rotation=yaw(phi + np.pi / 2).as_matrix(),
+    )
+
+    def truth(times):
+        k, _, progress = at(times)
+        return k + progress
+
+    return Lap(flight, lap.number, g, lap.length, lap.top_speed), truth
+
+
+def place_error(lap, truth, reference):
+    """Return the largest difference in parts between the place and the known place, at the samples."""
+    samples = placed(lap, reference)
+    times = lap.start + sample_times(samples)
+    inside = times < lap.time
+    return np.abs(samples.place[inside] - truth(times[inside])).max()
+
+
+def test_the_place_follows_a_lap_that_changes_its_speed_inside_a_part():
+    reference, _ = phase_lap()
+    lap, truth = phase_lap(shape={2: lambda x: x**2})
+    assert place_error(lap, truth, reference) < 0.01
+
+
+def test_the_place_follows_a_reference_that_changes_its_speed_inside_a_part():
+    reference, _ = phase_lap(shape={2: lambda x: x**2})
+    lap, truth = phase_lap()
+    assert place_error(lap, truth, reference) < 0.01
+
+
+def test_the_place_follows_a_lap_on_a_longer_and_shifted_way():
+    reference, _ = phase_lap(shape={2: lambda x: x**2})
+    lap, truth = phase_lap(wiggle=lambda k, x: np.where(k == 4, 0.3 * np.sin(np.pi * x), 0.0))
+    assert place_error(lap, truth, reference) < 0.01

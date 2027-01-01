@@ -13,8 +13,6 @@ from lap3d.flight import Flight
 from lap3d.laps import PARTS, Lap
 from lap3d.scene import Samples
 
-SMOOTH_SAMPLES = 9  # rows of the moving average of the raw place
-PIN_PASSES = 6  # rounds of the gate correction. The error falls by about 30 times in each round.
 ROUNDING = 1e-9  # samples. A gate time that is a whole number of samples must not round to the next one.
 
 
@@ -44,33 +42,30 @@ def place_on_track(
 ) -> np.ndarray:
     """Return the place of each sample of the lap, from 0 at the start to 7 at the end.
 
-    Method, one part at a time. The part is matched with the same part of the reference lap by dynamic
-    time warping on the positions: the path with the smallest sum of squared distances that never goes
-    back. Each row of the lap gets the mean reference row that it matches. Its raw place is the part
-    number plus the share of the reference path length at that reference row. A moving average smooths the
-    raw place, which keeps it rising and removes the steps of the matching. A monotone cubic (PCHIP) goes
-    through the smoothed values and through the two gate passes of the part. A part uses only its own rows,
-    so a slow part does not change the place before it.
-    The gate passes must be exact, but the samples are joined by straight lines. So the place at each gate
-    is corrected a few times: the value at the gate pass moves by the error of the straight line between the
-    samples around it. The corrected values keep the order, so the place never falls.
+    Method, one part at a time. The path of a part runs from its gate pass through its rows to the next
+    gate pass. The rows of the lap are matched to the path of the same part of the reference lap by dynamic
+    time warping: the path with the smallest sum of squared distances that never goes back. A row is matched
+    to a point on a piece of the reference path, not to a reference row, so the match follows the track
+    between the rows. The place of a row is the part number plus the share of the reference path length at
+    that point. The share counts the short pieces from each gate pass to the first and the last row. Where
+    the rows match only an end of the reference path, they do not move along the track, so their place
+    rises evenly in time between the rows that do move. A monotone cubic (PCHIP) goes through the place of
+    the rows and through the gate passes, which are exact. The place never falls.
     """
     count = len(samples.position)
     gate_x = (lap.gate_times - lap.start) * rate
     parts = []
     for part in range(PARTS):
         first, last = _part_rows(lap, part, rate, count)
-        ref_first, ref_last = _part_rows(reference_lap, part, rate, len(reference_samples.position))
-        rows = samples.position[first : last + 1]
-        ref_rows = reference_samples.position[ref_first : ref_last + 1]
-        share = _arc_share(ref_rows)
-        raw = part + np.interp(_matched_rows(rows, ref_rows), np.arange(len(share)), share)
-        parts.append(_part_knots(raw, np.arange(first, last + 1), gate_x[part], gate_x[part + 1]))
-    gates = np.arange(PARTS + 1, dtype=float)
-    for _ in range(PIN_PASSES):
-        place = _curve(parts, gate_x, gates, count)
-        gates[:PARTS] += np.arange(PARTS) - np.interp(gate_x[:PARTS], np.arange(count), place)
-    place = np.clip(_curve(parts, gate_x, gates, count), 0, PARTS)
+        path = _part_path(samples, lap, part, rate)
+        ref_path = _part_path(reference_samples, reference_lap, part, rate)
+        share = _arc_share(ref_path)
+        values, stuck = _matched_shares(path, ref_path, share)
+        raw = np.where(stuck, np.nan, part + values)[1:-1]
+        x = np.arange(first, last + 1, dtype=float)
+        inner = (x > gate_x[part] + ROUNDING) & (x < gate_x[part + 1] - ROUNDING)
+        parts.append((np.arange(first, last + 1), x[inner], raw[inner]))
+    place = np.clip(_curve(parts, gate_x, np.arange(PARTS + 1, dtype=float), count), 0, PARTS)
     place[np.arange(count) / rate >= lap.time] = PARTS
     return place
 
@@ -136,6 +131,19 @@ def _part_rows(lap: Lap, part: int, rate: float, count: int) -> tuple[int, int]:
     return first, last
 
 
+def _part_path(samples: Samples, lap: Lap, part: int, rate: float) -> np.ndarray:
+    """Return the positions of a part of a lap: the gate pass at each end, and the rows between them.
+
+    The gate passes are on the flight between two rows, so they come from the spline of the flight at the
+    gate times. The path starts and ends there, so the matching of both ends is not forced onto a row.
+    """
+    flight = lap.flight
+    spline = CubicHermiteSpline(flight.time, flight.position, flight.velocity)
+    first, last = _part_rows(lap, part, rate, len(samples.position))
+    start, end = lap.gate_times[part], lap.gate_times[part + 1]
+    return np.vstack([spline(start)[None], samples.position[first : last + 1], spline(end)[None]])
+
+
 def _arc_share(positions: np.ndarray) -> np.ndarray:
     """Return the share of the path length at each row, from 0 at the first row to 1 at the last."""
     length = np.r_[0.0, np.cumsum(np.linalg.norm(np.diff(positions, axis=0), axis=1))]
@@ -144,15 +152,48 @@ def _arc_share(positions: np.ndarray) -> np.ndarray:
     return length / length[-1]
 
 
-def _matched_rows(rows: np.ndarray, reference: np.ndarray) -> np.ndarray:
-    """Return for each row the mean index of the reference rows that it matches in the best path."""
-    cost = np.sum((rows[:, None, :] - reference[None, :, :]) ** 2, axis=2)
+def _matched_shares(rows: np.ndarray, path: np.ndarray, share: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
+    """Return the share of the reference path that each row is matched to, averaged over its path cells.
+
+    The second value is True for a row that is matched only to the first or the last piece. Such a row has
+    no progress of its own along the track, so its place is filled in later, evenly in time.
+
+    The reference path is a chain of pieces, piece j from point j to point j + 1. A row is matched to a
+    piece at the point nearest to it on the piece, and the share of that point lies between the shares of
+    the two ends.
+    """
+    cost, value = _cells(rows, path, share)
     total = _accumulate(cost)
     sums, counts = np.zeros(len(rows)), np.zeros(len(rows))
-    for i, j in _best_path(total):
-        sums[i] += j
+    cells = _best_path(total)
+    for i, j in cells:
+        sums[i] += value[i, j]
         counts[i] += 1
-    return sums / counts
+    last = len(share) - 2
+    stuck = np.zeros(len(rows), dtype=bool)
+    if last > 0:
+        for i in range(len(rows)):
+            piece = [j for row, j in cells if row == i]
+            stuck[i] = all(j == last for j in piece) or all(j == 0 for j in piece)
+    return sums / counts, stuck
+
+
+def _cells(
+    rows: np.ndarray, path: np.ndarray, share: np.ndarray
+) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
+    """Return the cost (squared distance), the share and the unclamped position along each piece, per row."""
+    start = path[:-1]
+    step = np.diff(path, axis=0)
+    length2 = np.sum(step * step, axis=1)
+    moving = length2 > 0
+    safe = np.where(moving, length2, 1.0)
+    rel = rows[:, None, :] - start[None, :, :]
+    along = np.where(moving, np.einsum("ijk,jk->ij", rel, step) / safe, 0.0)
+    clamped = np.clip(along, 0.0, 1.0)
+    nearest = start[None, :, :] + clamped[:, :, None] * step[None, :, :]
+    cost = np.sum((rows[:, None, :] - nearest) ** 2, axis=2)
+    value = share[:-1][None, :] + clamped * np.diff(share)[None, :]
+    return cost, value
 
 
 def _accumulate(cost: np.ndarray) -> np.ndarray:
@@ -193,35 +234,35 @@ def _best_path(total: np.ndarray) -> list[tuple[int, int]]:
     return path
 
 
-def _part_knots(
-    raw: np.ndarray, rows: np.ndarray, start_x: float, end_x: float
-) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
-    """Return the rows of one part and the knots of its smooth place, as (rows, x, y).
+def _spread_flats(values: np.ndarray) -> np.ndarray:
+    """Return the values with each run of equal values spread evenly between the value before and after it.
 
-    The knots are the moving average every SMOOTH_SAMPLES rows. They keep away from the two gate passes, so
-    that each gate has a straight stretch of curve to correct.
+    The first and the last value stay. A flat run means that the rows do not move along the reference, so
+    the place rises evenly in time between the rows that do move.
     """
-    smooth = _moving_average(raw, SMOOTH_SAMPLES)
-    idx = np.arange(0, len(raw), SMOOTH_SAMPLES)
-    keep = (rows[idx] - start_x > SMOOTH_SAMPLES / 2) & (end_x - rows[idx] > SMOOTH_SAMPLES / 2)
-    idx = idx[keep]
-    return rows, rows[idx].astype(float), smooth[idx]
+    out = values.copy()
+    last = len(values) - 1
+    i = 1
+    while i < last:
+        j = i
+        while j + 1 < last and abs(values[j + 1] - values[i]) < 1e-9:
+            j += 1
+        if j > i:
+            out[i : j + 1] = np.linspace(out[i - 1], values[j + 1], j - i + 3)[1:-1]
+        i = j + 1
+    return out
 
 
 def _curve(
     parts: list[tuple[np.ndarray, np.ndarray, np.ndarray]], gate_x: np.ndarray, gates: np.ndarray, count: int
 ) -> np.ndarray:
-    """Return the place of every sample, from the knots of each part and the place at each gate pass."""
+    """Return the place of every sample, from the raw place of the rows of each part and the gate passes."""
     place = np.full(count, float(PARTS))
-    for part, (rows, knot_x, knot_y) in enumerate(parts):
-        x = np.r_[gate_x[part], knot_x, gate_x[part + 1]]
-        y = np.r_[gates[part], knot_y, gates[part + 1]]
-        place[rows] = PchipInterpolator(x, np.maximum.accumulate(y))(rows)
+    for part, (rows, x, y) in enumerate(parts):
+        knots_x = np.r_[gate_x[part], x, gate_x[part + 1]]
+        knots_y = np.r_[gates[part], y, gates[part + 1]]
+        missing = np.isnan(knots_y)
+        knots_y[missing] = np.interp(knots_x[missing], knots_x[~missing], knots_y[~missing])
+        knots_y = _spread_flats(np.maximum.accumulate(knots_y))
+        place[rows] = PchipInterpolator(knots_x, knots_y)(rows)
     return place
-
-
-def _moving_average(values: np.ndarray, width: int) -> np.ndarray:
-    """Return the moving average over an odd width. The ends repeat the first and the last value."""
-    half = width // 2
-    padded = np.pad(values, half, mode="edge")
-    return np.convolve(padded, np.ones(width) / width, mode="valid")

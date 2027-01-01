@@ -9,7 +9,7 @@ import pytest
 from made_up import RATE
 
 from lap3d import source
-from lap3d.compare import place_on_track, resample, time_difference
+from lap3d.compare import place_on_track, resample, time_at_place, time_difference
 from lap3d.flight import read_flight
 from lap3d.laps import find_laps
 from lap3d.track import find_gates
@@ -90,7 +90,16 @@ def test_every_human_lap_is_placed_with_exact_gates_and_no_fall(laps):
         times = np.arange(len(samples.place)) / RATE
         inside = times < lap.time
         assert np.all(np.diff(samples.place[inside]) > 0), f"{name} lap {lap.number}: the place falls"
-        at_gates = np.interp(lap.gate_times[:7] - lap.start, times, samples.place)
-        np.testing.assert_allclose(at_gates, np.arange(7), atol=1e-6)
+        at_gates = time_at_place(samples, lap, np.arange(7.0), RATE)
+        np.testing.assert_allclose(at_gates, lap.gate_times[:7] - lap.start, atol=1e-12)
+        grid = time_at_place(samples, lap, np.linspace(0.0, 7.0, 7001), RATE)
+        assert np.all(np.diff(grid) >= 0), f"{name} lap {lap.number}: the time at a place falls"
         end_diff = time_difference(samples, lap, reference, best, np.array([7.0]), RATE)[0]
         assert end_diff == pytest.approx(lap.time - best.time, abs=1e-9)
+
+
+def test_the_only_camera_spike_is_in_17p_at_20_77_s(laps):
+    repaired = {name: np.flatnonzero(flight.repaired) for name, (flight, _) in laps.items()}
+    assert {name: len(rows) for name, rows in repaired.items() if len(rows)} == {"17p": 1}
+    (row,) = repaired["17p"]
+    assert laps["17p"][0].time[row] == pytest.approx(20.77, abs=0.01)
