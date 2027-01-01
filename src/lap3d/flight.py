@@ -61,11 +61,19 @@ def read_flight(path: Path) -> Flight:
     if not rows or any(len(row) != len(header) for row in rows):
         raise FlightError(f"{path}: the table has no rows, or a row does not have one value for each column")
     index = [header.index(name) for name in names]
-    cells = [[row[i] for i in index] for row in rows]
+    is_marker = [name in COLUMNS["markers"] for name in names]
+    cells = [
+        [
+            b"nan" if (marker and not cell.strip()) else cell
+            for cell, marker in zip(row, is_marker, strict=True)
+        ]
+        for row in [[row[i] for i in index] for row in rows]
+    ]
     try:
         values = np.array(cells, dtype=float)
     except ValueError:
         _raise_bad_cell(path, cells, names)
+    _check_finite(path, values, names, is_marker)
     groups, start = {}, 0
     for group, group_names in COLUMNS.items():
         groups[group] = values[:, start : start + len(group_names)]
@@ -84,8 +92,27 @@ def read_flight(path: Path) -> Flight:
         sticks=groups["sticks"],
         motors=groups["motors"],
         battery=groups["battery"][:, 0],
-        markers=np.median(groups["markers"].reshape(-1, GATES, MARKERS, 3), axis=0),
+        markers=_median_markers(path, groups["markers"]),
     )
+
+
+def _check_finite(path: Path, values: np.ndarray, names: list[str], is_marker: list[bool]) -> None:
+    """Raise an error for the first value of a used column that is not finite. Missing markers become NaN."""
+    bad = ~np.isfinite(values) & ~np.array(is_marker)
+    if bad.any():
+        r, c = np.argwhere(bad)[0]
+        raise FlightError(f"{path}: column {names[c]} in row {r + 1} is not a finite number: {values[r, c]}")
+    values[:, is_marker] = np.where(np.isfinite(values[:, is_marker]), values[:, is_marker], np.nan)
+
+
+def _median_markers(path: Path, values: np.ndarray) -> np.ndarray:
+    """Return the median of each marker over the rows that have it. A marker without any row is an error."""
+    cube = values.reshape(-1, GATES, MARKERS, 3)
+    seen = np.isfinite(cube).all(axis=3).sum(axis=0)
+    if (seen == 0).any():
+        gate, marker = np.argwhere(seen == 0)[0]
+        raise FlightError(f"{path}: gate {gate + 1} marker {marker + 1} has no value in any row")
+    return np.nanmedian(cube, axis=0)
 
 
 def _raise_bad_cell(path: Path, cells: list[list[bytes]], names: list[str]) -> NoReturn:

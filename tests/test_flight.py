@@ -112,3 +112,27 @@ def test_the_name_is_the_file_stem_when_the_file_has_no_flight_name(tmp_path):
     path = tmp_path / "table.csv"
     write_table(path, known_columns())
     assert read_flight(path).name == "table"
+
+
+def test_an_empty_marker_cell_is_left_out_of_the_median(tmp_path):
+    path = tmp_path / NAME
+    write_table(path, known_columns())
+    set_cell(path, 1, "gate6_marker2_x", "")  # the first row: the median of 0.5 and 0.6
+    assert read_flight(path).markers[5, 1, 0] == pytest.approx(0.55)
+
+
+def test_a_marker_without_any_value_is_refused(tmp_path):
+    path = tmp_path / NAME
+    write_table(path, known_columns())
+    for row in (1, 2, 3):
+        set_cell(path, row, "gate6_marker2_x", "")
+    with pytest.raises(FlightError, match="gate 6 marker 2 has no value in any row"):
+        read_flight(path)
+
+
+def test_a_value_that_is_not_finite_in_a_used_column_is_refused(tmp_path):
+    path = tmp_path / NAME
+    write_table(path, known_columns())
+    set_cell(path, 2, "gyro_y", "nan")
+    with pytest.raises(FlightError, match="column gyro_y in row 2 is not a finite number"):
+        read_flight(path)
