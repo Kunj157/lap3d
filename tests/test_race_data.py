@@ -6,9 +6,10 @@ from pathlib import Path
 
 import numpy as np
 import pytest
+from made_up import RATE
 
 from lap3d import source
-from lap3d.compare import RATE, place_on_track, resample, time_difference
+from lap3d.compare import place_on_track, resample, time_difference
 from lap3d.flight import read_flight
 from lap3d.laps import find_laps
 from lap3d.track import find_gates
@@ -82,14 +83,14 @@ def test_a_table_is_read_in_well_under_a_second():
 def test_every_human_lap_is_placed_with_exact_gates_and_no_fall(laps):
     _, best = min(all_laps(laps, HUMAN), key=lambda item: item[1].time)
     reference = resample(best.flight, best, RATE)
-    reference = replace(reference, place=place_on_track(reference, best, reference, best))
+    reference = replace(reference, place=place_on_track(reference, best, reference, best, RATE))
     for name, lap in all_laps(laps, HUMAN):
         samples = resample(lap.flight, lap, RATE)
-        samples = replace(samples, place=place_on_track(samples, lap, reference, best))
+        samples = replace(samples, place=place_on_track(samples, lap, reference, best, RATE))
         times = np.arange(len(samples.place)) / RATE
         inside = times < lap.time
         assert np.all(np.diff(samples.place[inside]) > 0), f"{name} lap {lap.number}: the place falls"
         at_gates = np.interp(lap.gate_times[:7] - lap.start, times, samples.place)
         np.testing.assert_allclose(at_gates, np.arange(7), atol=1e-6)
-        end_diff = time_difference(samples, reference, np.array([7.0]))[0]
-        assert abs(end_diff - (lap.time - best.time)) <= 1 / RATE
+        end_diff = time_difference(samples, lap, reference, best, np.array([7.0]), RATE)[0]
+        assert end_diff == pytest.approx(lap.time - best.time, abs=1e-9)

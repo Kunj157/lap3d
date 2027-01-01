@@ -13,8 +13,7 @@ from lap3d.flight import Flight
 from lap3d.laps import PARTS, Lap
 from lap3d.scene import Samples
 
-RATE = 120  # samples per second, the rate of race.scene
-SMOOTH_SAMPLES = 9  # samples, 75 ms at RATE. Wider than the steps of the matching, so the place has no jumps.
+SMOOTH_SAMPLES = 9  # rows of the moving average of the raw place
 PIN_PASSES = 6  # rounds of the gate correction. The error falls by about 30 times in each round.
 ROUNDING = 1e-9  # samples. A gate time that is a whole number of samples must not round to the next one.
 
@@ -41,7 +40,7 @@ def resample(flight: Flight, lap: Lap, rate: float) -> Samples:
 
 
 def place_on_track(
-    samples: Samples, lap: Lap, reference_samples: Samples, reference_lap: Lap, rate: float = RATE
+    samples: Samples, lap: Lap, reference_samples: Samples, reference_lap: Lap, rate: float
 ) -> np.ndarray:
     """Return the place of each sample of the lap, from 0 at the start to 7 at the end.
 
@@ -76,22 +75,49 @@ def place_on_track(
     return place
 
 
-def time_difference(lap: Samples, other: Samples, places: np.ndarray, rate: float = RATE) -> np.ndarray:
+def time_at_place(samples: Samples, lap: Lap, places: np.ndarray, rate: float) -> np.ndarray:
+    """Return the time in s from the start of the lap at which it first reaches each place, from 0 to 7.
+
+    The gate times are exact anchors: place k is reached at gate k. Between two samples the time is
+    linear, and a gate inside the interval splits it at the gate time. So a place that is a whole number
+    gives the gate time exactly, also 7 at the end of the lap, which a sample cannot hold.
+    """
+    places = np.asarray(places, dtype=float)
+    if places.size and (places.min() < 0 or places.max() > PARTS):
+        raise ValueError(f"the places must lie from 0 to {PARTS}, not from {places.min()} to {places.max()}")
+    gate_t = lap.gate_times - lap.start
+    place = samples.place
+    lo = np.clip(np.searchsorted(place, places, side="left"), 1, len(place) - 1)
+    a = lo - 1
+    p0, p1 = place[a], place[lo]
+    t0 = np.where(_is_whole(p0), gate_t[np.round(p0).astype(int)], a / rate)
+    t1 = np.where(_is_whole(p1), gate_t[np.round(p1).astype(int)], lo / rate)
+    gate = np.floor(p0) + 1
+    split = (gate < p1) & (gate <= PARTS)
+    tg = gate_t[np.clip(gate, 0, PARTS).astype(int)]
+    left = split & (places > gate)
+    pa = np.where(left, gate, p0)
+    ta = np.where(left, tg, t0)
+    pb = np.where(split & ~left, gate, p1)
+    tb = np.where(split & ~left, tg, t1)
+    span = np.where(pb > pa, pb - pa, 1.0)
+    out = ta + np.where(pb > pa, (places - pa) / span, 0.0) * (tb - ta)
+    whole = _is_whole(places)
+    return np.where(whole, gate_t[np.round(places).astype(int)], out)
+
+
+def time_difference(
+    samples: Samples, lap: Lap, other_samples: Samples, other: Lap, places: np.ndarray, rate: float
+) -> np.ndarray:
     """Return the time of the lap minus the time of the other lap at each place, in s. Positive means slower.
 
-    Both laps are timed from their start. At a place that both laps reach, the time is the first sample
-    that reaches it, with linear interpolation.
+    Both laps are timed from their start, see time_at_place.
     """
-    return _time_at(lap.place, places, rate) - _time_at(other.place, places, rate)
+    return time_at_place(samples, lap, places, rate) - time_at_place(other_samples, other, places, rate)
 
 
-def _time_at(place: np.ndarray, places: np.ndarray, rate: float) -> np.ndarray:
-    """Return the time in s at which the place first reaches each value, from the samples of one lap."""
-    after = np.clip(np.searchsorted(place, places, side="left"), 1, len(place) - 1)
-    before = after - 1
-    span = place[after] - place[before]
-    frac = np.where(span > 0, (places - place[before]) / np.where(span > 0, span, 1.0), 0.0)
-    return (before + np.clip(frac, 0.0, 1.0)) / rate
+def _is_whole(values: np.ndarray) -> np.ndarray:
+    return values == np.round(values)
 
 
 def _without_sign_jumps(quaternions: np.ndarray) -> np.ndarray:

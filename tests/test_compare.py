@@ -2,11 +2,10 @@ from dataclasses import replace
 
 import numpy as np
 import pytest
-from made_up import flight, lap_route
+from made_up import RATE, flight, lap_route
 from scipy.spatial.transform import Rotation
 
 from lap3d.compare import (
-    RATE,
     _accumulate,
     _arc_share,
     _matched_rows,
@@ -39,7 +38,7 @@ def placed(lap, reference):
     """Return the samples of the lap, with the place measured against the reference lap."""
     samples = resample(lap.flight, lap, RATE)
     ref = resample(reference.flight, reference, RATE)
-    return replace(samples, place=place_on_track(samples, lap, ref, reference))
+    return replace(samples, place=place_on_track(samples, lap, ref, reference, RATE))
 
 
 def sample_times(samples):
@@ -135,9 +134,10 @@ def test_a_way_shifted_by_03_m_gives_the_right_place():
 def test_the_time_difference_is_zero_before_a_slow_part_then_grows_then_stays():
     reference = lap_of(lap_route(parts=PARTS))
     a = placed(reference, reference)
-    b = placed(lap_of(lap_route(parts=SLOW)), reference)
+    slow = lap_of(lap_route(parts=SLOW))
+    b = placed(slow, reference)
     places = np.linspace(0.0, 7.0, 701)
-    diff = time_difference(b, a, places)
+    diff = time_difference(b, slow, a, reference, places, RATE)
     inside = (places > 2.0) & (places < 3.0)
     assert np.abs(diff[places <= 2.0]).max() < 1e-3
     np.testing.assert_allclose(diff[inside], 0.2 * (places[inside] - 2.0), atol=2e-3)
@@ -147,7 +147,9 @@ def test_the_time_difference_is_zero_before_a_slow_part_then_grows_then_stays():
 def test_the_time_difference_at_a_gate_is_the_difference_of_the_gate_times():
     reference = lap_of(lap_route(parts=PARTS))
     lap = lap_of(lap_route(parts=SLOW))
-    diff = time_difference(placed(lap, reference), placed(reference, reference), np.arange(7.0))
+    diff = time_difference(
+        placed(lap, reference), lap, placed(reference, reference), reference, np.arange(7.0), RATE
+    )
     expected = (lap.gate_times - lap.start)[:7] - (reference.gate_times - reference.start)[:7]
     np.testing.assert_allclose(diff, expected, atol=1e-9)
 
@@ -155,8 +157,19 @@ def test_the_time_difference_at_a_gate_is_the_difference_of_the_gate_times():
 def test_the_time_difference_at_place_7_is_the_difference_of_the_lap_times_within_one_step():
     reference = lap_of(lap_route(parts=PARTS))
     lap = lap_of(lap_route(parts=SLOW))
-    diff = time_difference(placed(lap, reference), placed(reference, reference), np.array([7.0]))[0]
-    assert abs(diff - (lap.time - reference.time)) <= 1 / RATE
+    diff = time_difference(
+        placed(lap, reference), lap, placed(reference, reference), reference, np.array([7.0]), RATE
+    )
+    assert diff[0] == pytest.approx(lap.time - reference.time, abs=1e-9)
+
+
+def test_a_place_outside_0_to_7_is_refused():
+    reference = lap_of(lap_route(parts=PARTS))
+    samples = placed(reference, reference)
+    with pytest.raises(ValueError, match="from 0 to 7"):
+        time_difference(samples, reference, samples, reference, np.array([-0.1]), RATE)
+    with pytest.raises(ValueError, match="from 0 to 7"):
+        time_difference(samples, reference, samples, reference, np.array([7.1]), RATE)
 
 
 def test_the_accumulated_cost_is_the_best_path_of_a_brute_force_search():
