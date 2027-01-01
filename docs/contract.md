@@ -16,7 +16,7 @@ What the tables hold, measured on 2027-01-01 in flights 13p, 16p, 17p and 13a, b
 - `drone_velocity_angular_*` is in hall axes. `gyro_*` is in body axes.
 - The gyro comes 0.02 s after the motion capture for the pilot (0.04 s for the autonomous drone), and the accelerometer about 0.04 s after it. Correct this before you compare sticks, IMU and motion.
 - The accelerometer includes gravity: at rest it shows +9.8 on z.
-- The rows follow the camera: 120 per second, with gaps of up to 0.042 s where pictures are missing.
+- The rows follow the camera: 120 per second, with gaps where pictures are missing. The largest gap is 0.051 s, in flight 15a.
 - The 4 markers of a gate are its inner corners. Their order differs from gate to gate and between the human and the autonomous track.
 - Some marker rows are far off (gate 6). Use the median over the flight.
 
@@ -40,7 +40,7 @@ All types are frozen dataclasses. Arrays have one row for each sample.
 
 - `Pass`: `gate`, `time` s in the flight, `position` [3].
 - `find_passes(flight, gates) -> list[Pass]`, in order of time.
-- `Lap`: `flight`, `number` from 1 in each flight, `gate_times` [8] s in the flight, `length` m, `top_speed` m/s. Properties: `start`, `time`, `part_times` [7].
+- `Lap`: `flight` (the `Flight`), `number` from 1 in each flight, `gate_times` [8] s in the flight, `length` m, `top_speed` m/s. Properties: `start`, `time`, `part_times` [7].
 - `find_laps(flight, gates) -> list[Lap]`
 
 `compare.py`
