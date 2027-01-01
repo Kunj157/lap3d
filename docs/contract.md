@@ -4,7 +4,7 @@ The Python package and the web page both follow this file. Change it first, then
 
 ## Units and axes
 
-- SI units everywhere: m, s, m/s, rad, rad/s, m/s². A different unit is part of the name.
+- SI units everywhere: m, s, m/s, rad, rad/s, m/s². A different unit is part of the name. The sticks and the motors keep the units of the table.
 - **Hall axes:** the axes of the motion capture system. z points up. The gates stand between x = -9 and x = 9. The page uses the same axes, with z up.
 - **Body axes:** x forward, y left, z up. The origin is at the IMU.
 - A rotation turns body axes into hall axes. Quaternions are w, x, y, z.
@@ -16,9 +16,10 @@ What the tables hold, measured on 2027-01-01 in flights 13p, 16p, 17p and 13a, b
 - `drone_velocity_angular_*` is in hall axes. `gyro_*` is in body axes.
 - The gyro comes 0.02 s after the motion capture for the pilot (0.04 s for the autonomous drone), and the accelerometer about 0.04 s after it. Correct this before you compare sticks, IMU and motion.
 - The accelerometer includes gravity: at rest it shows +9.8 on z.
-- The rows follow the camera: 120 per second, with gaps of up to 0.042 s where pictures are missing.
+- The rows follow the camera: 120 per second, with gaps where pictures are missing. The largest gap is 0.051 s, in flight 15a.
 - The 4 markers of a gate are its inner corners. Their order differs from gate to gate and between the human and the autonomous track.
 - Some marker rows are far off (gate 6). Use the median over the flight.
+- In flight 17p, one row (20.772 s) has a rotation that jumps by about 30 degrees and back, and the gyro does not show it. `read_flight` repairs such single rows.
 
 ## Types in Python
 
@@ -26,7 +27,7 @@ All types are frozen dataclasses. Arrays have one row for each sample.
 
 `flight.py`
 
-- `Flight`: `name` ("16p"), `time` [n] s from the first row, `position` [n, 3], `velocity` [n, 3] hall axes, `rotation` [n, 3, 3] body to hall, `gyro` [n, 3] body axes, `acceleration` [n, 3] accelerometer in body axes, `sticks` [n, 4] roll, pitch, thrust, yaw as in the table, `motors` [n, 4], `battery` [n] V, `markers` [7, 4, 3] median position of each gate marker.
+- `Flight`: `name` ("16p"), `time` [n] s from the first row, `position` [n, 3], `velocity` [n, 3] hall axes, `rotation` [n, 3, 3] body to hall, `gyro` [n, 3] body axes, `acceleration` [n, 3] accelerometer in body axes, `sticks` [n, 4] roll, pitch, thrust, yaw as in the table, `motors` [n, 4], `battery` [n] V, `markers` [7, 4, 3] median position of each gate marker, `repaired` [n] rows with a repaired rotation.
 - `read_flight(path) -> Flight`
 
 `track.py`
@@ -40,12 +41,13 @@ All types are frozen dataclasses. Arrays have one row for each sample.
 
 - `Pass`: `gate`, `time` s in the flight, `position` [3].
 - `find_passes(flight, gates) -> list[Pass]`, in order of time.
-- `Lap`: `flight`, `number` from 1 in each flight, `gate_times` [8] s in the flight, `length` m, `top_speed` m/s. Properties: `start`, `time`, `part_times` [7].
+- `Lap`: `flight` (the `Flight`), `number` from 1 in each flight, `gate_times` [8] s in the flight, `length` m, `top_speed` m/s. Properties: `start`, `time`, `part_times` [7].
 - `find_laps(flight, gates) -> list[Lap]`
 
 `compare.py`
 
-- `resample(flight, lap, rate) -> Samples` with `place` empty, `place_on_track(samples, lap, reference_samples, reference_lap) -> [n]`, `time_difference(lap, other, places)`.
+- `resample(flight, lap, rate) -> Samples` with `place` empty, `place_on_track(samples, lap, reference_samples, reference_lap, rate) -> [n]`.
+- `time_at_place(samples, lap, places, rate) -> [m]` s from the start of the lap, `time_difference(samples, lap, other_samples, other, places, rate) -> [m]` s. Places outside 0 to 7 raise `ValueError`.
 
 ## Definitions
 
