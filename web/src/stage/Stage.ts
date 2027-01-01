@@ -42,6 +42,7 @@ export class Stage {
   private readonly domain: [number, number]
   private readonly box: Box
   private readonly reduced = matchMedia('(prefers-reduced-motion: reduce)').matches
+  private readonly reflections: THREE.WebGLRenderTarget
   private readonly roof: THREE.Object3D
   private readonly ghost: Flyer
   private chosen!: Flyer
@@ -68,11 +69,14 @@ export class Stage {
     host.append(this.renderer.domElement)
     this.world.background = new THREE.Color(HALL_COLOUR)
     this.world.fog = this.fog
+    this.camera.up.set(0, 0, 1) // OrbitControls reads it only once, when it is made
     const room = new RoomEnvironment()
     const generator = new THREE.PMREMGenerator(this.renderer)
-    this.world.environment = generator.fromScene(room, 0.04).texture
+    this.reflections = generator.fromScene(room, 0.04)
+    this.world.environment = this.reflections.texture
     this.world.environmentIntensity = 0.35
     generator.dispose()
+    room.dispose()
 
     this.domain = speedDomain(scene.laps.map((lap) => lap.speed))
     this.box = this.measure()
@@ -83,7 +87,7 @@ export class Stage {
     this.controls = new OrbitControls(this.camera, this.renderer.domElement)
     this.controls.enablePan = false
     this.controls.minDistance = 0.5
-    this.controls.maxDistance = 30
+    this.controls.maxDistance = 60 // m. On a phone, the whole track needs about 40 m
     this.controls.maxPolarAngle = Math.PI / 2 + 0.35
     this.controls.addEventListener('start', this.takeOver)
     this.controls.addEventListener('change', () => (this.dirty = true))
@@ -119,25 +123,31 @@ export class Stage {
   }
 
   setChosen(index: number) {
-    if (this.chosen) this.removeFlyer(this.chosen)
+    const old = this.chosen
     this.chosen = this.addFlyer(index, CHOSEN_COLOUR, false)
+    if (old) {
+      // A camera that follows the drone moves on from here to the new lap.
+      this.chosen.drone.group.position.copy(old.drone.group.position)
+      this.removeFlyer(old)
+    }
     const alone = index === this.scene.best
     this.ghost.drone.group.visible = this.ghost.ribbon.mesh.visible = !alone
     this.setTime(this.seconds)
   }
 
   setTime(seconds: number) {
-    const before = this.chosen.path.position(this.seconds)
+    const before = this.chosen.drone.group.position.clone()
     this.seconds = seconds
     for (const flyer of [this.chosen, this.ghost]) {
       const { group } = flyer.drone
-      flyer.path.position(seconds, group.position)
-      flyer.path.rotation(seconds, group.quaternion)
+      const own = Math.min(seconds, flyer.path.lap.time) // the faster drone waits at the finish
+      flyer.path.position(own, group.position)
+      flyer.path.rotation(own, group.quaternion)
       flyer.drone.spin((seconds * PROP_TURNS * 2 * Math.PI) % (2 * Math.PI))
       flyer.ribbon.setTime(seconds)
     }
     if (this.view === 'free' && this.freeFollows) {
-      const moved = this.chosen.path.position(seconds).sub(before)
+      const moved = this.chosen.drone.group.position.clone().sub(before)
       this.camera.position.add(moved)
       this.controls.target.add(moved)
     }
@@ -321,7 +331,7 @@ export class Stage {
     this.controls.dispose()
     this.removeFlyer(this.chosen)
     this.removeFlyer(this.ghost)
-    this.world.environment?.dispose()
+    this.reflections.dispose()
     this.world.traverse((o) => {
       if (!(o instanceof THREE.Mesh)) return
       o.geometry.dispose()
