@@ -103,3 +103,14 @@ def test_the_mean_gate_keeps_the_normal_of_the_first_flight():
     flipped = [Gate(g.number, g.centre, -g.normal, g.corners) for g in base]
     for k, gate in enumerate(mean_gates([base, flipped])):
         np.testing.assert_allclose(gate.normal, normals()[k], atol=1e-9)
+
+
+def test_passes_that_go_both_ways_equally_often_are_refused():
+    back_and_forth = [
+        (0.0, np.array([4.0, -1.0, 1.5])),
+        (1.0, np.array([4.0, 0.5, 1.5])),
+        (2.0, np.array([4.0, -0.5, 1.5])),
+    ]
+    one_gate = replace(flight(back_and_forth), markers=markers()[:1])
+    with pytest.raises(TrackError, match="go both ways equally"):
+        find_gates(one_gate)

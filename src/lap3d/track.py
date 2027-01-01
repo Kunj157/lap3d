@@ -33,6 +33,8 @@ def find_gates(flight: Flight) -> list[Gate]:
         _, _, signs = crossings(flight, trial)
         if signs.size == 0:
             raise TrackError(f"No pass through gate {number} in flight {flight.name}")
+        if signs.sum() == 0:
+            raise TrackError(f"The passes through gate {number} in flight {flight.name} go both ways equally")
         if signs.sum() < 0:
             normal = -normal
         gates.append(Gate(number, centre, normal, sort_corners(markers, centre, normal)))
