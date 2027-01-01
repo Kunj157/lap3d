@@ -4,18 +4,23 @@ import type { Lap } from '../scene/load'
 import { between } from '../scene/sample'
 
 const EDGE_SAMPLES = 4
+const HEADING_STEP = 1 / 60 // s
+const HEADING_SPREAD = 0.14 // s. A half turn then takes about 0.5 s and not one picture
+const HEADING_EDGE = 0.6 // s before the start and after the end
 
 export class Path {
   private readonly last: number
   private readonly qa = new THREE.Quaternion()
   private readonly qb = new THREE.Quaternion()
   private readonly step = new THREE.Vector3()
+  private readonly headings: number[]
 
   constructor(
     readonly lap: Lap,
     private readonly rate: number,
   ) {
     this.last = (lap.samples - 1) / rate
+    this.headings = this.smoothHeadings()
   }
 
   private sample(k: number, out: THREE.Vector3) {
@@ -42,6 +47,38 @@ export class Path {
     const weights = [1, 2, 3, 2, 1]
     weights.forEach((weight, i) => out.addScaledVector(this.position(t + ((i - 2) / 4) * window, one), weight / 9))
     return out
+  }
+
+  /**
+   * The direction of flight over the floor in radians, for a camera. It does not wrap at a full turn.
+   * Where the drone dives back under a gate, the direction turns over quickly, so it is smoothed over the whole lap.
+   */
+  heading(t: number): number {
+    const k = THREE.MathUtils.clamp((t + HEADING_EDGE) / HEADING_STEP, 0, this.headings.length - 1.001)
+    const a = Math.floor(k)
+    return THREE.MathUtils.lerp(this.headings[a], this.headings[a + 1], k - a)
+  }
+
+  private smoothHeadings(): number[] {
+    const count = Math.ceil((this.last + 2 * HEADING_EDGE) / HEADING_STEP) + 1
+    const raw: number[] = []
+    for (let k = 0; k < count; k++) {
+      const t = k * HEADING_STEP - HEADING_EDGE
+      const way = this.smooth(t + 0.03, 0.05).sub(this.smooth(t - 0.03, 0.05))
+      const angle = Math.atan2(way.y, way.x)
+      const before = raw[k - 1] ?? angle
+      raw.push(before + Math.atan2(Math.sin(angle - before), Math.cos(angle - before)))
+    }
+    const reach = Math.ceil((3 * HEADING_SPREAD) / HEADING_STEP)
+    return raw.map((_, k) => {
+      let [sum, total] = [0, 0]
+      for (let d = -reach; d <= reach; d++) {
+        const weight = Math.exp(-0.5 * ((d * HEADING_STEP) / HEADING_SPREAD) ** 2)
+        sum += weight * raw[THREE.MathUtils.clamp(k + d, 0, count - 1)]
+        total += weight
+      }
+      return sum / total
+    })
   }
 
   rotation(t: number, out = new THREE.Quaternion()): THREE.Quaternion {

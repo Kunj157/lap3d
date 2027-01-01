@@ -3,6 +3,7 @@ import type { Clock } from '../scene/clock'
 import { signedSeconds } from '../scene/format'
 import type { Lap, Scene } from '../scene/load'
 import type { Stage } from '../stage/Stage'
+import { withoutOverlap } from './labels'
 
 const ABOVE_GATE = 1.3 // m over the centre
 const NEAR = 1.5 // m. A label on a nearer gate covers the view
@@ -22,11 +23,14 @@ export function Tags({ stage, scene, lap, best, clock }: Props) {
       const { time } = clock.state
       const place = stage.ghostLabel
       const near = place && stage.onScreen(place.x, place.y, place.z)
-      put(ghost, near && near.distance > 0.8 ? near : null)
-      scene.gates.forEach((gate, g) => {
-        const [x, y, z] = gate.centre
+      const spots = scene.gates.map(({ centre: [x, y, z] }) => {
         const at = stage.onScreen(x, y, z + ABOVE_GATE)
-        put(gates[g], at && at.distance > NEAR ? at : null)
+        return at && at.distance > NEAR ? at : null
+      })
+      const [ghostSpot, ...gateSpots] = withoutOverlap([near && near.distance > 0.8 ? near : null, ...spots])
+      put(ghost, ghostSpot)
+      scene.gates.forEach((gate, g) => {
+        put(gates[g], gateSpots[g])
         // Gate 1 is the start and the end of the lap.
         const index = g === 0 && time >= lap.gateTimes[7] - 0.01 ? 7 : g
         const passed = lap !== best && index > 0 && time >= lap.gateTimes[index] - 0.01

@@ -7,19 +7,23 @@ export type View = 'chase' | 'cockpit' | 'side' | 'track'
 export type Pose = { position: THREE.Vector3; target: THREE.Vector3; up: THREE.Vector3; fov: number }
 
 const UP = new THREE.Vector3(0, 0, 1)
-const CHASE_LAG = 0.15 // s. The camera flies where the drone was, so it also goes through the gates
-const CHASE_NEAR = 0.95 // m
-const CHASE_FAR = 1.45 // m
+const CHASE_BACK = 1.25 // m behind the drone
+const CHASE_OVER = 0.32 // m over the drone
+const CHASE_LAG = 0.15 // s. In a climb the camera is lower, in a dive higher
+const CHASE_CLIMB = 0.45 // m, the most that a climb or a dive moves the camera
 const COCKPIT_TILT = 0.6 // rad. Race drones lean forward, so their camera looks up
 const WHOLE_PITCH = (48 * Math.PI) / 180
 
 export function chase(path: Path, t: number, narrow: boolean): Pose {
   const drone = path.smooth(t, 0.05)
-  const back = path.smooth(t - CHASE_LAG, 0.16).sub(drone)
-  const distance = THREE.MathUtils.clamp(back.length(), CHASE_NEAR, CHASE_FAR) * (narrow ? 1.25 : 1)
-  back.normalize().multiplyScalar(distance)
-  const position = drone.clone().add(back)
-  position.z = Math.max(position.z + 0.3, 0.2)
+  const heading = path.heading(t)
+  const back = CHASE_BACK * (narrow ? 1.25 : 1)
+  const climb = 0.4 * (path.smooth(t - CHASE_LAG, 0.16).z - drone.z)
+  const position = new THREE.Vector3(
+    drone.x - back * Math.cos(heading),
+    drone.y - back * Math.sin(heading),
+    Math.max(drone.z + CHASE_OVER + THREE.MathUtils.clamp(climb, -CHASE_CLIMB, CHASE_CLIMB), 0.2),
+  )
   return { position, target: path.smooth(t + 0.06, 0.1).lerp(drone, 0.5), up: UP.clone(), fov: narrow ? 78 : 68 }
 }
 

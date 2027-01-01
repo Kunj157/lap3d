@@ -33,7 +33,7 @@ export class Stage {
   /** The visitor turned the camera by hand. */
   onFreeView: () => void = () => {}
   /** After each picture, for the labels in the HTML. */
-  onDraw: () => void = () => {}
+  private drawn: () => void = () => {}
   private readonly renderer: THREE.WebGLRenderer
   private readonly world = new THREE.Scene()
   private readonly fog = new THREE.Fog(HALL_COLOUR, FOG_NEAR, FOG_NEAR + FOG_DEPTH)
@@ -247,6 +247,12 @@ export class Stage {
     return { x: ((p.x + 1) / 2) * this.host.clientWidth, y: ((1 - p.y) / 2) * this.host.clientHeight, distance }
   }
 
+  /** Calls this after each picture, and draws one now, because a paused page draws nothing by itself. */
+  set onDraw(call: () => void) {
+    this.drawn = call
+    this.dirty = true
+  }
+
   /** The point over the best drone for its label. null: the chosen lap is the best lap. */
   get ghostLabel(): THREE.Vector3 | null {
     const { group } = this.ghost.drone
@@ -283,7 +289,7 @@ export class Stage {
     this.fog.far = this.fog.near + FOG_DEPTH
     this.roof.visible = this.camera.position.z < LIGHT_HEIGHT - 1
     this.renderer.render(this.world, this.camera)
-    this.onDraw()
+    this.drawn()
     this.watchSpeed(now)
   }
 

@@ -1,7 +1,7 @@
 import { readFile } from 'node:fs/promises'
 import * as THREE from 'three'
 import { beforeAll, describe, expect, it } from 'vitest'
-import { decode, unzip, type Scene } from '../scene/load'
+import { decode, unzip, type Lap, type Scene } from '../scene/load'
 import { chase, cockpit, side, wholeTrack } from './cameras'
 import { Path } from './path'
 
@@ -14,6 +14,9 @@ beforeAll(async () => {
   scene = decode(await unzip(new Uint8Array(file).buffer))
   path = new Path(scene.laps[0], scene.rate)
 })
+
+/** The parts of a lap that a path does not read. */
+const scene0 = (): Lap => ({ gateTimes: [], rotation: new Float32Array(4) }) as unknown as Lap
 
 const times = () => Array.from({ length: 200 }, (_, i) => (i / 199) * scene.laps[0].time)
 
@@ -44,6 +47,32 @@ describe('chase', () => {
       expect(pose.position.z).toBeGreaterThan(0.15)
       if (last) expect(pose.position.distanceTo(last)).toBeLessThan(1.5)
       last = pose.position
+    }
+  })
+})
+
+describe('chase over a dive back under a gate', () => {
+  // The drone flies along +x, drops and comes back along -x, almost in one plane, as at gates 4 and 5.
+  const rate = 120
+  const samples = 241
+  const lap = { ...scene0(), samples, time: (samples - 1) / rate, position: new Float32Array(samples * 3) }
+  for (let k = 0; k < samples; k++) {
+    const angle = THREE.MathUtils.clamp((k / rate - 0.8) / 0.4, 0, 1) * Math.PI
+    const straight = 10 * (Math.min(k / rate, 0.8) - Math.max(k / rate - 1.2, 0))
+    lap.position.set([straight + Math.sin(angle), 0.001 * Math.sin(angle * 2), 2 + Math.cos(angle)], k * 3)
+  }
+
+  it('turns the picture less than 10 degrees between two pictures at half speed', () => {
+    const dive = new Path(lap, rate)
+    const camera = new THREE.PerspectiveCamera()
+    camera.up.set(0, 0, 1)
+    let last: THREE.Quaternion | null = null
+    for (let t = 0; t < lap.time; t += 1 / 120) {
+      const pose = chase(dive, t, false)
+      camera.position.copy(pose.position)
+      camera.lookAt(pose.target)
+      if (last) expect(THREE.MathUtils.radToDeg(camera.quaternion.angleTo(last))).toBeLessThan(10)
+      last = camera.quaternion.clone()
     }
   })
 })
