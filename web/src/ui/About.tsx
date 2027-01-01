@@ -1,0 +1,45 @@
+import { X } from 'lucide-react'
+import { type RefObject } from 'react'
+
+export function About({ dialog }: { dialog: RefObject<HTMLDialogElement | null> }) {
+  return (
+    <dialog ref={dialog} className="about" aria-labelledby="about-title" onClick={(e) => e.target === e.currentTarget && e.currentTarget.close()}>
+      <div className="about-body">
+        <button className="icon-button about-close" onClick={() => dialog.current?.close()} aria-label="Close">
+          <X size={18} strokeWidth={1.5} />
+        </button>
+        <h2 id="about-title">How a flight becomes a race</h2>
+        <p>
+          A pilot flew a small race drone through 7 gates in a hall. Motion capture cameras measured the place and the tilt of the drone 120 times
+          per second. This page cuts six of these flights into 43 laps and lets each one race against the best lap.
+        </p>
+        <h3>What you see</h3>
+        <ul>
+          <li>The yellow drone flies the lap that you picked. The pale drone flies the best lap. Both start at gate 1 at the same moment.</li>
+          <li>The ribbon is the way of the lap. It tilts with the drone, and its colour is the speed.</li>
+          <li>The curve below the numbers is the time lost against the best lap. Where it rises, the lap loses time.</li>
+        </ul>
+        <h3>How the numbers work</h3>
+        <p>
+          A gate counts when the drone passes its opening. The time of that moment comes from the two measurements before and after it. Between two
+          gates, the page finds the nearest place on the way of the best lap and compares the times there.
+        </p>
+        <h3>What is not real</h3>
+        <p>
+          The size and the place of the gates are measured. The colours, the stands, the floor and the lights of the hall are made for this page. The
+          drone has its true size, but it is drawn larger when the camera is far away. Its shape is simplified.
+        </p>
+        <h3>Sources</h3>
+        <p>
+          Flights 13p to 18p of <a href="https://github.com/tii-racing/drone-racing-dataset">Race Against the Machine</a> by TII Racing, flown by MCK,{' '}
+          <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>. The data is changed: resampled and cut into laps. Papers:{' '}
+          <a href="https://doi.org/10.1109/LRA.2024.3371288">the dataset</a> and{' '}
+          <a href="https://doi.org/10.1109/LRA.2026.3653405">the later flights</a>.
+        </p>
+        <p>
+          The code is open source under the MIT licence: <a href="https://github.com/Kunj157/lap3d">github.com/Kunj157/lap3d</a>.
+        </p>
+      </div>
+    </dialog>
+  )
+}

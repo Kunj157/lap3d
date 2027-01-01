@@ -1,0 +1,49 @@
+import { useEffect, useRef } from 'react'
+import type { Clock } from '../scene/clock'
+import { signedSeconds } from '../scene/format'
+import type { Lap, Scene } from '../scene/load'
+import type { Stage } from '../stage/Stage'
+
+const ABOVE_GATE = 1.3 // m over the centre
+const NEAR = 1.5 // m. A label on a nearer gate covers the view
+
+type Props = { stage: Stage; scene: Scene; lap: Lap; best: Lap; clock: Clock }
+
+/** Labels over the gates and the best drone. A passed gate shows the time against the best lap there. */
+export function Tags({ stage, scene, lap, best, clock }: Props) {
+  const layer = useRef<HTMLDivElement>(null)
+  useEffect(() => {
+    const [ghost, ...gates] = [...layer.current!.children] as HTMLElement[]
+    const put = (element: HTMLElement, at: { x: number; y: number } | null) => {
+      element.style.visibility = at ? 'visible' : 'hidden'
+      if (at) element.style.transform = `translate(${at.x}px, ${at.y}px) translate(-50%, -100%)`
+    }
+    stage.onDraw = () => {
+      const { time } = clock.state
+      const place = stage.ghostLabel
+      const near = place && stage.onScreen(place.x, place.y, place.z)
+      put(ghost, near && near.distance > 0.8 ? near : null)
+      scene.gates.forEach((gate, g) => {
+        const [x, y, z] = gate.centre
+        const at = stage.onScreen(x, y, z + ABOVE_GATE)
+        put(gates[g], at && at.distance > NEAR ? at : null)
+        // Gate 1 is the start and the end of the lap.
+        const index = g === 0 && time >= lap.gateTimes[7] - 0.01 ? 7 : g
+        const passed = lap !== best && index > 0 && time >= lap.gateTimes[index] - 0.01
+        const text = passed ? signedSeconds(lap.gateTimes[index] - best.gateTimes[index], 2) : `Gate ${gate.number}`
+        if (gates[g].textContent !== text) gates[g].textContent = text
+      })
+    }
+    return () => {
+      stage.onDraw = () => {}
+    }
+  }, [stage, scene, lap, best, clock])
+  return (
+    <div ref={layer} className="tags" aria-hidden="true">
+      <span className="tag ghost">Best lap</span>
+      {scene.gates.map((gate) => (
+        <span key={gate.number} className="tag" />
+      ))}
+    </div>
+  )
+}
