@@ -1,0 +1,76 @@
+"""Write and read race.scene, the one file that the web page loads. docs/contract.md has the layout."""
+
+import gzip
+import json
+from dataclasses import dataclass
+from pathlib import Path
+
+import numpy as np
+
+MAGIC = b"LAP3D001"
+POSITION_STEP = 0.001  # m. 16 bits reach 32 m, the hall needs 10 m
+ROTATION_STEP = 1 / 32767
+SPEED_STEP = 0.001  # m/s. 16 bits reach 65 m/s
+PLACE_STEP = 1 / 9000  # parts. 16 bits reach place 7.28, a lap ends at 7
+
+# Name, values for each sample, type in the file, step.
+ARRAYS = (
+    ("position", 3, "<i2", POSITION_STEP),
+    ("rotation", 4, "<i2", ROTATION_STEP),
+    ("speed", 1, "<u2", SPEED_STEP),
+    ("place", 1, "<u2", PLACE_STEP),
+)
+
+
+class SceneError(Exception):
+    pass
+
+
+@dataclass(frozen=True)
+class Samples:
+    """One lap at the fixed rate of the scene. Sample k is k / rate seconds after the start of the lap."""
+
+    position: np.ndarray  # [n, 3] m, hall axes
+    rotation: np.ndarray  # [n, 4] unit quaternion w x y z, body to hall
+    speed: np.ndarray  # [n] m/s
+    place: np.ndarray  # [n] parts, 0 at the start gate and 7 at the end
+
+
+def write_scene(path: Path, header: dict, laps: list[Samples]) -> None:
+    """Write the file. The header gets the number of samples of each lap."""
+    if len(header["laps"]) != len(laps):
+        raise SceneError(f"{len(header['laps'])} laps in the header and {len(laps)} laps with samples")
+    counts = [len(lap.position) for lap in laps]
+    header = {**header, "laps": [{**h, "samples": n} for h, n in zip(header["laps"], counts, strict=True)]}
+    head = json.dumps(header, separators=(",", ":"), allow_nan=False).encode()
+    head += b" " * (-len(head) % 4)
+    raw = MAGIC + np.uint32(len(head)).astype("<u4").tobytes() + head
+    for name, width, kind, step in ARRAYS:
+        for lap, n in zip(laps, counts, strict=True):
+            values = np.asarray(getattr(lap, name), float)
+            if values.shape != ((n, width) if width > 1 else (n,)):
+                raise SceneError(f"{name} has the shape {values.shape} in a lap with {n} samples")
+            steps = np.round(values / step)
+            limits = np.iinfo(kind)
+            if not ((steps >= limits.min) & (steps <= limits.max)).all():
+                raise SceneError(f"{name} has a value that does not fit in the file")
+            raw += steps.astype(kind).tobytes()
+    Path(path).write_bytes(gzip.compress(raw, 9, mtime=0))
+
+
+def read_scene(path: Path) -> tuple[dict, list[Samples]]:
+    raw = gzip.decompress(Path(path).read_bytes())
+    if raw[:8] != MAGIC:
+        raise SceneError(f"{path} is not a scene file of this version")
+    size = int(np.frombuffer(raw, "<u4", 1, 8)[0])
+    header = json.loads(raw[12 : 12 + size])
+    counts = [lap["samples"] for lap in header["laps"]]
+    at, total = 12 + size, sum(counts)
+    columns = {}
+    for name, width, kind, step in ARRAYS:
+        values = np.frombuffer(raw, kind, total * width, at) * step
+        at += total * width * 2
+        columns[name] = np.split(
+            values.reshape(total, width) if width > 1 else values, np.cumsum(counts)[:-1]
+        )
+    return header, [Samples(*(columns[name][i] for name, *_ in ARRAYS)) for i in range(len(counts))]

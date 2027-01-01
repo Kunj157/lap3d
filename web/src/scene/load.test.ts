@@ -1,0 +1,39 @@
+import { readFile } from 'node:fs/promises'
+import { beforeAll, describe, expect, it } from 'vitest'
+import golden from './golden.json'
+import { decode, unzip, type Scene } from './load'
+
+let scene: Scene
+
+beforeAll(async () => {
+  const file = await readFile(new URL('./golden.scene', import.meta.url))
+  scene = decode(await unzip(new Uint8Array(file).buffer))
+})
+
+describe('decode', () => {
+  it('reads the same numbers as Python', () => {
+    expect(scene.laps.map((lap) => lap.samples)).toEqual(golden.laps)
+    for (const pick of golden.picks) {
+      const lap = scene.laps[pick.lap]
+      const k = pick.sample
+      pick.position.forEach((v, i) => expect(lap.position[k * 3 + i]).toBeCloseTo(v, 3))
+      pick.rotation.forEach((v, i) => expect(lap.rotation[k * 4 + i]).toBeCloseTo(v, 3))
+      expect(lap.speed[k]).toBeCloseTo(pick.speed, 3)
+      expect(lap.place[k]).toBeCloseTo(pick.place, 3)
+    }
+  })
+
+  it('gives each lap its own samples', () => {
+    for (const lap of scene.laps) {
+      expect(lap.position.length).toBe(lap.samples * 3)
+      expect(lap.place[0]).toBe(0)
+      expect(lap.place[lap.samples - 1]).toBeCloseTo(7, 3)
+      expect(lap.gateTimes).toHaveLength(8)
+    }
+  })
+
+  it('refuses another file', () => {
+    expect(() => decode(new ArrayBuffer(64))).toThrow('not a lap3d scene')
+    expect(() => decode(new ArrayBuffer(3))).toThrow('not a lap3d scene')
+  })
+})
