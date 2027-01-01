@@ -1,22 +1,29 @@
 export type Playback = {
   /** Seconds into the replay */
   time: number
-  /** Seconds of the longer lap, where the replay loops */
+  /** Seconds of the lap, where the replay starts again */
   duration: number
   /** 1 is real time */
   rate: number
   playing: boolean
   /** Pause here, for one part. Null plays to the end */
   stopAt: number | null
+  /** Seconds of real time that the replay already waits at the end */
+  waited: number
 }
 
-/** Moves the replay on by `seconds` of real time. Loops at the end, pauses at stopAt. */
+export const END_WAIT = 1.2 // s, time to read the result before the lap starts again
+
+/** Moves the replay on by `seconds` of real time. Waits at the end and starts again, pauses at stopAt. */
 export function advance(state: Playback, seconds: number): Playback {
   if (!state.playing) return state
   const next = state.time + seconds * state.rate
   if (state.stopAt !== null && next >= state.stopAt)
     return { ...state, time: state.stopAt, playing: false, stopAt: null }
-  if (next >= state.duration) return { ...state, time: next % state.duration }
+  if (next >= state.duration) {
+    const waited = state.waited + seconds
+    return waited < END_WAIT ? { ...state, time: state.duration, waited } : { ...state, time: 0, waited: 0 }
+  }
   return { ...state, time: next }
 }
 
@@ -47,7 +54,7 @@ export class Clock {
   }
 
   set(patch: Partial<Playback>) {
-    this.current = { ...this.current, ...patch }
+    this.current = { ...this.current, waited: 0, ...patch }
     this.emit('change')
   }
 

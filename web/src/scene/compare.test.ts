@@ -92,9 +92,10 @@ describe('timeAtPlace near the gates', () => {
   })
 
   it('ends at the lap time on the last sample, not after it', () => {
-    const lap = lapWith([0, 1, 2, 3, 4, 5, 6, 6.5, 7, 7], [0, 1, 2, 3, 4, 5, 6, 7])
-    expect(timeAtPlace(lap, 6.75, RATE)).toBeLessThanOrEqual(7)
-    expect(timeAtPlace(lap, 7, RATE)).toBe(7)
+    // The samples are 0.1 s apart. The lap ends at 0.78 s, between the samples at 0.7 s and 0.8 s.
+    const lap = lapWith([0, 1, 2, 3, 4, 5, 6, 6.5, 7, 7], [0, 0.1, 0.2, 0.3, 0.4, 0.5, 0.6, 0.78])
+    expect(timeAtPlace(lap, 6.75, RATE)).toBeCloseTo(0.74, 5)
+    expect(timeAtPlace(lap, 7, RATE)).toBe(0.78)
   })
 })
 

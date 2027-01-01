@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
-import { advance, Clock, type Playback } from './clock'
+import { advance, Clock, END_WAIT, type Playback } from './clock'
 
-const start: Playback = { time: 0, duration: 5, rate: 0.5, playing: true, stopAt: null }
+const start: Playback = { time: 0, duration: 5, rate: 0.5, playing: true, stopAt: null, waited: 0 }
 
 describe('advance', () => {
   it('moves the time at the playback rate', () => {
@@ -12,10 +12,11 @@ describe('advance', () => {
     expect(advance({ ...start, playing: false }, 2).time).toBe(0)
   })
 
-  it('loops at the end of the replay', () => {
-    const next = advance({ ...start, time: 4.9, rate: 1 }, 0.3)
-    expect(next.playing).toBe(true)
-    expect(next.time).toBeCloseTo(0.2, 9)
+  it('waits at the end, so that you can read the result, and starts again', () => {
+    const end = advance({ ...start, time: 4.9, rate: 1 }, 0.3)
+    expect(end).toMatchObject({ time: 5, playing: true })
+    expect(advance(end, END_WAIT - 0.4).time).toBe(5)
+    expect(advance(end, END_WAIT)).toMatchObject({ time: 0, playing: true, waited: 0 })
   })
 
   it('stops at stopAt and clears it', () => {
