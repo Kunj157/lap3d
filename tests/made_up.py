@@ -95,6 +95,7 @@ def flight(knots: list[tuple], name: str = "00p", rate: float = RATE) -> Flight:
         motors=np.zeros((n, 4)),
         battery=np.full(n, 24.9),
         markers=markers(),
+        repaired=np.zeros(n, dtype=bool),
     )
 
 

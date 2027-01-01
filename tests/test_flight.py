@@ -3,7 +3,7 @@ import pytest
 from made_up import write_table
 from scipy.spatial.transform import Rotation
 
-from lap3d.flight import FlightError, read_flight
+from lap3d.flight import FlightError, read_flight, repair_spikes
 
 NAME = "flight-16p-trackRATM_cam_ts_sync.csv"
 ROTATION = Rotation.from_euler("zyx", [0.3, -0.2, 0.1]).as_matrix()
@@ -136,3 +136,30 @@ def test_a_value_that_is_not_finite_in_a_used_column_is_refused(tmp_path):
     set_cell(path, 2, "gyro_y", "nan")
     with pytest.raises(FlightError, match="column gyro_y in row 2 is not a finite number"):
         read_flight(path)
+
+
+def test_a_made_up_rotation_spike_is_replaced_by_the_midpoint_of_its_neighbours():
+    time = np.arange(10) * 0.009  # 9 ms per row, as the camera fault
+    rotation = np.tile(np.eye(3), (10, 1, 1))
+    rotation[5] = Rotation.from_euler(
+        "z", 30, degrees=True
+    ).as_matrix()  # 30 deg away, and back in the next row
+    fixed, mask = repair_spikes(time, rotation)
+    assert mask.tolist() == [False] * 5 + [True] + [False] * 4
+    np.testing.assert_allclose(fixed[5], np.eye(3), atol=1e-12)
+    np.testing.assert_allclose(fixed[4], np.eye(3), atol=1e-12)
+
+
+def test_a_real_fast_turn_is_not_touched():
+    time = np.arange(60) / 120  # 1000 deg/s, which is above the real turns but below the spikes
+    rotation = Rotation.from_euler("z", (1000 * time)[:, None], degrees=True).as_matrix()
+    fixed, mask = repair_spikes(time, rotation)
+    assert not mask.any()
+    np.testing.assert_allclose(fixed, rotation, atol=1e-12)
+
+
+def test_a_long_gap_with_a_large_turn_is_not_touched():
+    time = np.arange(20) * 0.03  # a gap of 30 ms, 20 deg per row: 667 deg/s
+    rotation = Rotation.from_euler("z", (20 * np.arange(20))[:, None], degrees=True).as_matrix()
+    _, mask = repair_spikes(time, rotation)
+    assert not mask.any()
