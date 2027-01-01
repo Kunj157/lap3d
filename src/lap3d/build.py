@@ -60,14 +60,11 @@ def header(gates: list[Gate], laps: list[Lap]) -> dict:
     }
 
 
-def key_numbers(title: str, laps: list[Lap]) -> str:
+def key_numbers(title: str, laps: list[Lap], flights: list[str]) -> str:
     times = np.array([lap.time for lap in laps])
     best = laps[best_of(laps)]
     parts = best_parts(laps)
-    per_flight = [
-        sum(lap.flight.name == name for lap in laps)
-        for name in dict.fromkeys(lap.flight.name for lap in laps)
-    ]
+    per_flight = [sum(lap.flight.name == name for lap in laps) for name in flights]
     return "\n".join(
         [
             f"{title}: {len(laps)} laps, per flight {per_flight}",
@@ -87,21 +84,21 @@ def main(arguments: list[str]) -> int:
         flight = read_flight(fetch(name))
         gates = find_gates(flight)
         found = find_laps(flight, gates)
+        if not found:
+            raise SystemExit(f"Flight {name} has no lap. The gates or the gate passes are wrong.")
         (human if name.endswith("p") else automatic).append((flight, gates, found))
     laps = [lap for *_, found in human for lap in found]
-    print(key_numbers("Human pilot", laps))
-    print(
-        key_numbers(
-            "Automatic controller, on its own gates", [lap for *_, found in automatic for lap in found]
-        )
-    )
+    print(key_numbers("Human pilot", laps, [flight.name for flight, *_ in human]))
+    other = [lap for *_, found in automatic for lap in found]
+    names = [flight.name for flight, *_ in automatic]
+    print(key_numbers("Automatic controller, on its own gates", other, names))
     if "--numbers" in arguments:
         return 0
 
     samples = [resample(flight, lap, RATE) for flight, _, found in human for lap in found]
     best = best_of(laps)
     placed = [
-        Samples(s.position, s.rotation, s.speed, place_on_track(s, lap, samples[best], laps[best]))
+        Samples(s.position, s.rotation, s.speed, place_on_track(s, lap, samples[best], laps[best], RATE))
         for s, lap in zip(samples, laps, strict=True)
     ]
     OUT.parent.mkdir(parents=True, exist_ok=True)
