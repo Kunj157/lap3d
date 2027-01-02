@@ -6,6 +6,17 @@ All important changes are in this file. The format is [Keep a Changelog](https:/
 
 ### Added
 
+- Reasons for the lost time of each part: a longer way, a slow entry, a slower turn or less throttle, each with its share in seconds and a link to its moment in 3D
+- Live view of the two sticks and of the load in g
+- Numbers of the pilot for each lap: highest load, average throttle, distance to the gate edges and stick travel
+- `lap3d.build` prints how well the reasons explain flights that the model never saw
+
+### Changed
+
+- The scene file has the number `LAP3D002`, with the sticks, the load and the reasons
+
+### Added
+
 - Tests that open the page in Chromium, Firefox and the engine of Safari, on a desktop and a phone size, for each pull request and after each release
 - Picture for links to the page
 

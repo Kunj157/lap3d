@@ -9,6 +9,7 @@ import { About } from './About'
 import { Figures } from './Figures'
 import { Laps } from './Laps'
 import { Report } from './Report'
+import { Sticks } from './Sticks'
 import { Strip } from './Strip'
 import { Tags } from './Tags'
 
@@ -170,6 +171,10 @@ export function Replay({ scene }: { scene: Scene }) {
     stage.current?.stopTurn()
     clock.set({ time: lap.gateTimes[part - 1], stopAt: lap.gateTimes[part], playing: true })
   }
+  const showMoment = (time: number) => {
+    closeOver()
+    seek(time)
+  }
   const lookAround = () => {
     if (turning) return stage.current?.stopTurn()
     clock.set({ playing: false })
@@ -237,6 +242,7 @@ export function Replay({ scene }: { scene: Scene }) {
       </header>
 
       <section ref={bar} className="panel" aria-label="Replay" inert={covers}>
+        <Sticks lap={lap} best={best} rate={scene.rate} clock={clock} />
         <div className="figures">
           <Figures lap={lap} best={best} isBest={chosen === scene.best} rate={scene.rate} clock={clock} />
           {!reduced && (
@@ -278,7 +284,7 @@ export function Replay({ scene }: { scene: Scene }) {
       <div ref={beside} className="beside">
         {panel === 'laps' && <Laps scene={scene} chosen={chosen} onChoose={choose} onClose={() => setPanel(null)} />}
         {panel === 'report' && (
-          <Report scene={scene} lap={lap} best={best} clock={clock} onPart={playPart} onClose={() => setPanel(null)} />
+          <Report scene={scene} lap={lap} best={best} clock={clock} onPart={playPart} onMoment={showMoment} onClose={() => setPanel(null)} />
         )}
       </div>
       <About dialog={about} />

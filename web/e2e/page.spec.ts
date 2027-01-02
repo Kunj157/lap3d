@@ -40,6 +40,17 @@ test('has 43 laps, and a picked lap shows its time', async ({ page }) => {
   expect(errors).toEqual([])
 })
 
+test('a reason leads to its moment', async ({ page }) => {
+  await open(page)
+  await button(page, 'Pause').click()
+  await openPanel(page, 'Report')
+  const reason = page.locator('.cause', { hasText: 'in the best lap' }).nth(1)
+  await reason.click()
+  await expect.poll(() => place(page)).toBeGreaterThan(0.5)
+  await expect(button(page, 'Play')).toBeVisible()
+  expect(errors).toEqual([])
+})
+
 test('each camera draws a different picture', async ({ page }) => {
   await open(page)
   await button(page, 'Pause').click()

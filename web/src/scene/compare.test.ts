@@ -16,11 +16,15 @@ function lapWith(place: number[], gateTimes: number[]): Lap {
     gateTimes,
     length: 0,
     topSpeed: 0,
+    pilot: { maxLoad: 0, throttle: 0, margin: 0, marginGate: 1, stickTravel: 0 },
+    causes: [],
     samples: n,
     position: new Float32Array(n * 3),
     rotation: new Float32Array(n * 4),
     speed: new Float32Array(n),
     place: Float32Array.from(place),
+    sticks: new Float32Array(n * 4),
+    load: new Float32Array(n),
   }
 }
 

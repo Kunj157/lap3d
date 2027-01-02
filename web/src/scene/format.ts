@@ -1,5 +1,5 @@
-export function seconds(value: number): string {
-  return `${value.toFixed(3)} s`
+export function seconds(value: number, digits = 3): string {
+  return `${value.toFixed(digits)} s`
 }
 
 /** A time difference. Positive is slower. Zero has no sign. */

@@ -20,6 +20,8 @@ describe('decode', () => {
       pick.rotation.forEach((v, i) => expect(lap.rotation[k * 4 + i]).toBeCloseTo(v, 3))
       expect(lap.speed[k]).toBeCloseTo(pick.speed, 3)
       expect(lap.place[k]).toBeCloseTo(pick.place, 3)
+      pick.sticks.forEach((v, i) => expect(lap.sticks[k * 4 + i]).toBeCloseTo(v, 3))
+      expect(lap.load[k]).toBeCloseTo(pick.load, 3)
     }
   })
 
@@ -29,6 +31,7 @@ describe('decode', () => {
       expect(lap.place[0]).toBe(0)
       expect(lap.place[lap.samples - 1]).toBeCloseTo(7, 3)
       expect(lap.gateTimes).toHaveLength(8)
+      expect(lap.causes).toHaveLength(7)
     }
   })
 
