@@ -32,11 +32,29 @@ The page has 43 laps from 6 flights of a human pilot, recorded with motion captu
 
 `uv run python -m lap3d.build --numbers` prints these numbers.
 
+### The error of each layer
+
+| Layer | Error | Limit | Command |
+| --- | --- | --- | --- |
+| Gates | The corners are in the same place in all six flights, 0.9 cm apart at most | The error of the motion capture itself is not measured here | 1 |
+| Gate times | With half of the measurements: 0.03 ms off (median), 0.5 ms at most | The same | 1 |
+| Time difference between the gates | Below 4 ms in 99 % of the places, 44 ms at most | The test slows each part evenly | 1 |
+| Reasons | 19 ms off the lost time of a part (median), 49 ms for 90 % | One pilot. They prove no cause | 2 |
+| Calculated lap | On 37 real lines: 0.5 % off the real time (median), 3.8 % at most | Read 3.90 s as 3.8 to 4.0 s | 3 |
+| Camera line | 4.7 cm off (median), 7.5 cm for 90 %, 12 cm at most | One flight, in the hall of the training flights | 4 |
+| Report from the camera | 3 ms off the measured lost time of a part (median), 35 of 37 reasons | The same flight | 2 |
+
+Commands: (1) `uv run python scripts/accuracy.py`, 1 minute. (2) `uv run --extra fastest python -m lap3d.build`, 1 minute. (3) `uv run --extra fastest python -m lap3d.fastest --check`, 2 minutes. (4) `uv run python -m lap3d.vision.fly 16p`.
+
+The next sections say how each number was measured.
+
+### How good are the lap times?
+
 A second program that shares no code with this one found the same laps. Its lap times are equal to less than 1 ms.
 
 At a gate, the time difference on the page comes straight from the gate times. Between the gates it depends on the matching. To measure its error, each part of each lap was made slower by a known 0.1 s. In 99 % of the places the result was right within 4 ms. The largest error was 44 ms.
 
-`uv run python scripts/accuracy.py` repeats this test in about 1 minute.
+`uv run python scripts/accuracy.py` repeats this test in about 1 minute. It also takes away each second measurement and finds the gate times again.
 
 ### How good are the reasons?
 
@@ -93,11 +111,10 @@ The model saw every third picture of the training flights in half the size, 12 t
 You need [uv](https://docs.astral.sh/uv/) and [Node.js](https://nodejs.org) 22.
 
 ```bash
-uv run --extra fastest python -m lap3d.build     # load the tables (90 MB) and write web/public/race.scene
-cd web
-npm ci
-npm run dev
+scripts/page.sh
 ```
+
+This loads the tables (90 MB), calculates all laps and lines, builds the page and prints its address. It takes about TIME minutes. To change the page, use `npm run dev` in the folder `web`.
 
 ## Limits
 
