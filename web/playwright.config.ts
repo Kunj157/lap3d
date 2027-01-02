@@ -14,7 +14,11 @@ export default defineConfig({
   webServer: PAGE ? undefined : { command: `npx vite preview --port ${PORT} --strictPort`, port: PORT },
   projects: [
     { name: 'chromium', use: devices['Desktop Chrome'] },
-    { name: 'firefox', use: devices['Desktop Firefox'] },
+    {
+      name: 'firefox',
+      // Firefox blocks the software driver, and a GitHub computer has no graphics card.
+      use: { ...devices['Desktop Firefox'], launchOptions: { firefoxUserPrefs: { 'webgl.force-enabled': true } } },
+    },
     { name: 'webkit', use: devices['Desktop Safari'] },
     { name: 'phone', use: devices['iPhone 15'] },
   ],
