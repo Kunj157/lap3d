@@ -135,10 +135,10 @@ def _explain_part(
     texts = {
         "way": f"{m.way:.1f} m flown, {b.way:.1f} m in the best lap",
         "entry": f"{m.entry_speed:.1f} m/s at gate {gate}, {b.entry_speed:.1f} m/s in the best lap",
-        "turn": f"Down to {m.lowest_speed:.1f} m/s, {b.lowest_speed:.1f} m/s in the best lap",
+        "turn": f"Lowest speed {m.lowest_speed:.1f} m/s, {b.lowest_speed:.1f} m/s in the best lap",
         "throttle": f"{100 * m.throttle:.0f} % throttle on average, {100 * b.throttle:.0f} % in the best lap",
     }
-    if is_turn and m.turn_way - b.turn_way >= LATER:
+    if is_turn and m.way > b.way and m.turn_way - b.turn_way >= LATER:
         texts["way"] += f". The turn starts {m.turn_way:.1f} m after gate {gate}, not {b.turn_way:.1f} m"
     places = np.linspace(part, part + 1, PLACES)
     at = time_at_place(samples, lap, places, rate)

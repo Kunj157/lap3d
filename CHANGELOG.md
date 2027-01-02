@@ -13,6 +13,7 @@ All important changes are in this file. The format is [Keep a Changelog](https:/
 
 ### Changed
 
+- A linter checks the page code, also the rules of React
 - The scene file has the number `LAP3D002`, with the sticks, the load and the reasons
 
 ### Added
