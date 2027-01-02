@@ -44,6 +44,21 @@ describe('decode', () => {
     golden.other.last.forEach((v, i) => expect(other.position[(other.samples - 1) * 3 + i]).toBeCloseTo(v, 3))
   })
 
+  it('reads a later file with a new kind of line and a new key', async () => {
+    const file = await readFile(new URL('./golden.scene', import.meta.url))
+    const raw = new Uint8Array(await unzip(new Uint8Array(file).buffer))
+    const end = 12 + new DataView(raw.buffer).getUint32(8, true)
+    const header = new TextDecoder().decode(raw.subarray(12, end))
+    const later = header.replace('"kind":"fastest"', '"kind":"another"').replace('"madeUp"', '"newKey"')
+    expect(later).toContain('another')
+    expect(later).toContain('newKey')
+    raw.set(new TextEncoder().encode(later), 12)
+    const read = decode(raw.buffer)
+    expect(read.others[1].kind).toBe('camera')
+    expect(read.others[1].position).toEqual(scene.others[1].position)
+    expect(read.laps[1].load).toEqual(scene.laps[1].load)
+  })
+
   it('refuses another file', () => {
     expect(() => decode(new ArrayBuffer(64))).toThrow('not a lap3d scene')
     expect(() => decode(new ArrayBuffer(3))).toThrow('not a lap3d scene')
