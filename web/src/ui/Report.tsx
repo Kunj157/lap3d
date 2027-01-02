@@ -3,15 +3,33 @@ import { useEffect, useState } from 'react'
 import type { Clock } from '../scene/clock'
 import { partDifferences, partTimes, sumOfBestParts } from '../scene/compare'
 import { metres, partName, seconds, signedSeconds } from '../scene/format'
-import type { Lap, Scene } from '../scene/load'
+import type { Cause, Lap, Scene } from '../scene/load'
 
-type Props = { scene: Scene; lap: Lap; best: Lap; clock: Clock; onPart: (part: number) => void; onClose: () => void }
+const LOSS = 0.02 // s. The report explains a part that loses more, as in src/lap3d/causes.py
+const TITLES: Record<Cause['kind'], [lost: string, won: string]> = {
+  way: ['Longer way', 'Shorter way'],
+  entry: ['Slow entry', 'Fast entry'],
+  turn: ['Slower turn', 'Faster turn'],
+  throttle: ['Less throttle', 'More throttle'],
+}
 
-export function Report({ scene, lap, best, clock, onPart, onClose }: Props) {
+type Props = { scene: Scene; lap: Lap; best: Lap; clock: Clock; onPart: (part: number) => void; onMoment: (time: number) => void; onClose: () => void }
+
+const pilotRows: [string, (lap: Lap) => string][] = [
+  ['Top speed', (lap) => `${lap.topSpeed.toFixed(1)} m/s`],
+  ['Way', (lap) => metres(lap.length)],
+  ['Highest load', (lap) => `${lap.pilot.maxLoad.toFixed(1)} g`],
+  ['Average throttle', (lap) => `${(lap.pilot.throttle * 100).toFixed(0)} %`],
+  ['Closest to a gate edge', (lap) => `${(lap.pilot.margin * 100).toFixed(0)} cm`],
+  ['Stick travels per second', (lap) => lap.pilot.stickTravel.toFixed(1)],
+]
+
+export function Report({ scene, lap, best, clock, onPart, onMoment, onClose }: Props) {
   const times = partTimes(lap)
   const differences = partDifferences(lap, best)
   const isBest = lap === best
   const largest = Math.max(0.001, ...differences.map(Math.abs))
+  const flight = scene.laps.filter((l) => l.flight === lap.flight).map((l) => l.time)
   const bound = sumOfBestParts(scene.bestParts)
   const [now, setNow] = useState(0)
   useEffect(() => {
@@ -46,23 +64,59 @@ export function Report({ scene, lap, best, clock, onPart, onClose }: Props) {
                 </>
               )}
             </button>
+            {d >= LOSS && (
+              <ul>
+                {lap.causes[k].map((cause) => (
+                  <li key={cause.kind}>
+                    <button className="cause" onClick={() => onMoment(cause.time)}>
+                      <b>{TITLES[cause.kind][cause.seconds > 0 ? 0 : 1]}</b>
+                      <em className={cause.seconds > 0 ? undefined : 'gain'}>
+                        {cause.seconds > 0 ? 'about' : 'won about'} {Math.abs(cause.seconds).toFixed(2)} s
+                      </em>
+                      <span>{cause.text}</span>
+                    </button>
+                  </li>
+                ))}
+                {!lap.causes[k].some((cause) => cause.seconds > 0) && <li className="unclear">No clear cause</li>}
+              </ul>
+            )}
           </li>
         ))}
       </ol>
-      <p className="note">Select a part to see it. The numbers show where the time goes, not why.</p>
+      <p className="note">
+        {isBest
+          ? 'Select a part to fly it.'
+          : `Select a part to fly it, or a reason to see its moment. The reasons come from a comparison of all ${scene.laps.length} laps. They describe these laps and are not a proof.`}
+      </p>
 
-      <h3>The whole lap</h3>
+      <h3>The pilot</h3>
+      <table>
+        <thead>
+          <tr>
+            <th scope="col">Measure</th>
+            <th scope="col">This lap</th>
+            {!isBest && <th scope="col">Best lap</th>}
+          </tr>
+        </thead>
+        <tbody>
+          {pilotRows.map(([name, show]) => (
+            <tr key={name}>
+              <th scope="row">{name}</th>
+              <td>{show(lap)}</td>
+              {!isBest && <td>{show(best)}</td>}
+            </tr>
+          ))}
+        </tbody>
+      </table>
+
+      <h3>The flight</h3>
       <dl>
-        <dt>Top speed</dt>
-        <dd>{lap.topSpeed.toFixed(1)} m/s</dd>
-        <dt>Length</dt>
-        <dd>{metres(lap.length)}</dd>
-        {!isBest && (
-          <>
-            <dt>Length of the best lap</dt>
-            <dd>{metres(best.length)}</dd>
-          </>
-        )}
+        <dt>Laps in flight {lap.flight}</dt>
+        <dd>{flight.length}</dd>
+        <dt>Fastest and slowest</dt>
+        <dd>
+          {Math.min(...flight).toFixed(2)} and {seconds(Math.max(...flight), 2)}
+        </dd>
       </dl>
 
       <h3>The best of each part</h3>

@@ -14,7 +14,9 @@ What the tables hold, measured on 2027-01-01 in flights 13p, 16p, 17p and 13a, b
 - `drone_velocity_linear_*` is in hall axes. It differs by 0.08 to 0.14 m/s (RMS) from the derivative of the position.
 - `drone_rot[0..8]` is body to hall, stored column by column. Reshape to 3 x 3 and transpose it.
 - `drone_velocity_angular_*` is in hall axes. `gyro_*` is in body axes.
-- The gyro comes 0.02 s after the motion capture for the pilot (0.04 s for the autonomous drone), and the accelerometer about 0.04 s after it. Correct this before you compare sticks, IMU and motion.
+- The sticks, the motors and the gyro share one clock. For the pilot, this clock is 0.018 s behind the motion capture (0.014 to 0.020 s in the 6 flights), and the accelerometer is 0.044 s behind it. `read_control` corrects both. For the autonomous drone, the gyro is 0.04 s behind.
+- The sticks were recorded 100 times per second and the IMU 500 times. The `500hz_freq_sync` table holds the same values, only interpolated, so the package reads the raw tables (`csv_raw/ros2bag_dump`).
+- Sticks: 988 to 2012, the middle is 1500. Roll to the right, pitch to the front and yaw to the right are positive.
 - The accelerometer includes gravity: at rest it shows +9.8 on z.
 - The rows follow the camera: 120 per second, with gaps where pictures are missing. The largest gap is 0.051 s, in flight 15a.
 - The 4 markers of a gate are its inner corners. Their order differs from gate to gate and between the human and the autonomous track.
@@ -49,6 +51,18 @@ All types are frozen dataclasses. Arrays have one row for each sample.
 - `resample(flight, lap, rate) -> Samples` with `place` empty, `place_on_track(samples, lap, reference_samples, reference_lap, rate) -> [n]`.
 - `time_at_place(samples, lap, places, rate) -> [m]` s from the start of the lap, `time_difference(samples, lap, other_samples, other, places, rate) -> [m]` s. Places outside 0 to 7 raise `ValueError`.
 
+`pilot.py`
+
+- `Control`: `stick_time` [m] s and `sticks` [m, 4] roll, pitch, yaw from -1 to 1 and throttle from 0 to 1. `load_time` [k] s and `load` [k] g. Both times are times in the flight, on the clock of the motion capture.
+- `read_control(flight, channels, imu) -> Control`
+- `LapMeasures`: `max_load` g, `throttle` 0 to 1, `margin` m and `margin_gate`, `stick_travel` full travels per second.
+- `PartMeasures`, one for each part of a lap: `time` s, `way` m, `entry_speed` m/s, `lowest_speed` m/s, `turn_way` m, `throttle` 0 to 1, and the moments of the lowest speed and of the turn.
+
+`causes.py`
+
+- `Cause`: `kind`, `text`, `time` s from the start of the lap, `seconds`.
+- `explain(measures, best) -> list of list of list[Cause]`: for each lap and each part, the causes, the largest first.
+
 ## Definitions
 
 - **Gate pass:** the signed distance of the drone to the gate plane changes from negative to positive along the gate normal, and the point is inside the opening. The time and the point come from linear interpolation between the two rows.
@@ -60,14 +74,38 @@ All types are frozen dataclasses. Arrays have one row for each sample.
 - **Place:** where a lap is on the track, from 0 to 7. At the pass of gate k the place is k - 1, and at the end of the lap it is 7. Between two gates, the place is the share of the way that the best lap has done at the matching point. Two points match when the sum of the squared distances over the part is smallest and the order stays the same. The place never goes back.
 - **Time difference at a place:** the time of the lap at this place minus the time of the other lap at the same place, both from their start. Positive means slower. At a gate it is exactly the difference of the gate times.
 
+- **Load:** the length of the accelerometer vector after a low-pass filter of 20 Hz, divided by 9.81. 1 g is hovering. It agrees with the motion capture: the median difference is below 0.04 g in each flight.
+- **Distance to the gate edge:** the distance from the centre of the drone to the nearest edge of the opening, at the gate pass.
+- **Stick travel:** the way that the roll, the pitch and the yaw stick move together, for each second. One full travel is from one end to the other end.
+- **Turn part:** a part where the flight direction of the median lap turns by more than 90 degrees away from the direction at the entry. These are the parts 2-3, 4-5, 6-7 and 7-1.
+- **Start of the turn:** the way from the gate until the flight direction is 30 degrees away from the direction at the gate.
+
+## Causes
+
+A part is explained when the lap loses 0.02 s or more against the best lap. The lost time is shared among these causes:
+
+| Kind | Measure | Parts |
+| --- | --- | --- |
+| `way` | The lap flew more metres | all |
+| `entry` | The speed at the first gate of the part is lower | all |
+| `turn` | The lowest speed is lower | turn parts |
+| `throttle` | The average throttle is lower | all |
+
+- **`way` is arithmetic.** Time is way times slowness (s/m), so the lost time has two shares: (W - Wb) x (p + pb) / 2 for the longer way, and (p - pb) x (W + Wb) / 2 for the slower pace. W is the way and p the slowness of the part. Together they are exactly the lost time.
+- **The others share the slower pace.** For each part, least squares with a constant over all laps except the best one gives one slope for each measure: how many seconds go together with 1 m/s or with the full throttle. The share of a cause is its slope times the difference to the best lap. A slope counts when it is 2.5 standard errors or more away from zero, in the expected direction. What the slopes do not explain stays open, so the shares are close to the lost time and not equal to it.
+- The shares describe these 43 laps of one pilot. They are not a proof, and another pilot has other slopes. `lap3d.build` prints the test on flights that the model never saw.
+- The report names a cause when it has 0.01 s or more and at least a quarter of the lost time. It names at most two, the largest first. After them comes the largest gain of the same size, with negative `seconds`. If there is no cause, the report says so.
+- The moment of a cause: for `entry` the gate pass, for `turn` the lowest speed, for `way` the place where the lap is farthest away from the best lap at the same place, for `throttle` the place where its throttle is the most behind.
+- If a turn part has a longer way and the turn starts 0.2 m or more later, the sentence says that too. The turn parts come from all laps together.
+
 ## race.scene
 
 One gzip file, little endian. After unzip:
 
-1. 8 bytes: `LAP3D001`. A change of the layout needs a new number.
+1. 8 bytes: `LAP3D002`. A change of the layout needs a new number.
 2. uint32: length of the header in bytes.
 3. The header: JSON, filled with spaces to a multiple of 4.
-4. Four arrays, one after the other. Each one holds lap after lap, in the order of the header.
+4. Six arrays, one after the other. Each one holds lap after lap, in the order of the header.
 
 | Array | Values for each sample | Type | One step is |
 | --- | --- | --- | --- |
@@ -75,6 +113,8 @@ One gzip file, little endian. After unzip:
 | rotation | w, x, y, z | int16 | 1/32767 |
 | speed | 1 | uint16 | 0.001 m/s |
 | place | 1 | uint16 | 1/9000 |
+| sticks | roll, pitch, yaw, throttle | int16 | 0.001 |
+| load | 1 | uint16 | 0.001 g |
 
 Sample k of a lap is k / rate seconds after its start. The last sample is at or up to one step after the end of the lap, because a lap time is not a multiple of the step. Its place stays 7.
 
@@ -83,7 +123,9 @@ Header:
 ```
 rate        samples per second, 120
 gates       7 x {number, centre [3], normal [3], corners [4][3]}
-laps        {flight, number, start, time, gateTimes [8] from 0 to the lap time, length, topSpeed, samples}
+laps        {flight, number, start, time, gateTimes [8] from 0 to the lap time, length, topSpeed, samples,
+             pilot {maxLoad, throttle, margin, marginGate, stickTravel},
+             causes 7 x [{kind, text, time, seconds}], empty for a part without a clear cause}
 best        index of the best lap
 bestParts   7 x {time, lap}: the smallest time of each part and the lap that flew it
 madeUp      true in a scene with made-up values. The page then says so

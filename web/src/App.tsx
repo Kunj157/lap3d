@@ -1,15 +1,17 @@
-import { useCallback, useEffect, useState } from 'react'
+import { useEffect, useState } from 'react'
 import { loadScene, type Scene } from './scene/load'
 import type { Replay as ReplayType } from './ui/Replay'
 
-/** The 3D code is a file of its own. It loads at the same time as the laps. */
-const loadPage = () => Promise.all([loadScene('./race.scene'), import('./ui/Replay')])
+/**
+ * The 3D code is a file of its own. It loads at the same time as the laps.
+ * The number is the one in LAP3D002, so that new code never gets an old file from the memory of the browser.
+ */
+const loadPage = () => Promise.all([loadScene('./race.scene?format=2'), import('./ui/Replay')])
 
 export function App() {
   const [page, setPage] = useState<{ scene: Scene; Replay: typeof ReplayType } | null>(null)
   const [error, setError] = useState('')
-  const load = useCallback(() => {
-    setError('')
+  useEffect(() => {
     loadPage().then(
       ([scene, { Replay }]) => setPage({ scene, Replay }),
       (e: Error) => {
@@ -18,7 +20,6 @@ export function App() {
       },
     )
   }, [])
-  useEffect(load, [load])
 
   if (error)
     return (

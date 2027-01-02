@@ -332,6 +332,7 @@ export class Stage {
   }
 
   dispose() {
+    this.onLost = () => {} // the browser can still send events for the old canvas
     this.controls.dispose()
     this.removeFlyer(this.chosen)
     this.removeFlyer(this.ghost)

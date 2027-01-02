@@ -51,6 +51,7 @@ export function Strip({ lap, best, rate, clock, onSeek }: Props) {
       tabIndex={0}
       aria-label="Time in the lap"
       aria-valuemin={0}
+      aria-valuenow={0} // the effect above keeps it up to date
       aria-valuemax={Number(lap.time.toFixed(2))}
       onPointerDown={(e) => {
         e.currentTarget.setPointerCapture(e.pointerId)

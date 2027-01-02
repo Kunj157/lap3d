@@ -9,6 +9,7 @@ import { About } from './About'
 import { Figures } from './Figures'
 import { Laps } from './Laps'
 import { Report } from './Report'
+import { Sticks } from './Sticks'
 import { Strip } from './Strip'
 import { Tags } from './Tags'
 
@@ -35,7 +36,7 @@ export function Replay({ scene }: { scene: Scene }) {
   const bar = useRef<HTMLElement>(null)
   const beside = useRef<HTMLDivElement>(null)
   const about = useRef<HTMLDialogElement>(null)
-  const nav = { laps: useRef<HTMLButtonElement>(null), report: useRef<HTMLButtonElement>(null) }
+  const nav = useRef<Record<'laps' | 'report', HTMLButtonElement | null>>({ laps: null, report: null })
   const [drawn, setDrawn] = useState<Stage | null>(null)
   const [chosen, setChosen] = useState(() => nearestToMedian(scene.laps.map((lap) => lap.time)))
   const [view, setView] = useState<View | 'free'>('chase')
@@ -109,9 +110,11 @@ export function Replay({ scene }: { scene: Scene }) {
       unsubscribe()
       cancelAnimationFrame(id)
       watch.disconnect()
+      s.stopTurn()
       s.dispose()
     }
     // `chosen` and `view` are only the first values here. The stage gets later changes without a new start.
+    // oxlint-disable-next-line react-hooks/exhaustive-deps
   }, [scene, clock, attempt])
 
   const toggle = useCallback(() => {
@@ -128,7 +131,7 @@ export function Replay({ scene }: { scene: Scene }) {
   useEffect(() => {
     const closed = panel === null ? lastPanel.current : null
     lastPanel.current = panel
-    if (closed && document.activeElement === document.body) nav[closed].current?.focus()
+    if (closed && document.activeElement === document.body) nav.current[closed]?.focus()
   }, [panel])
 
   useEffect(() => {
@@ -170,6 +173,10 @@ export function Replay({ scene }: { scene: Scene }) {
     stage.current?.stopTurn()
     clock.set({ time: lap.gateTimes[part - 1], stopAt: lap.gateTimes[part], playing: true })
   }
+  const showMoment = (time: number) => {
+    closeOver()
+    seek(time)
+  }
   const lookAround = () => {
     if (turning) return stage.current?.stopTurn()
     clock.set({ playing: false })
@@ -181,7 +188,9 @@ export function Replay({ scene }: { scene: Scene }) {
   if (failed)
     return (
       <p className="status" role="alert">
-        This page needs WebGL 2 to draw the laps, and this browser does not have it
+        {attempt > 0
+          ? 'The 3D view did not come back. Load the page again, or close other tabs first'
+          : 'This page needs WebGL 2 to draw the laps, and this browser does not have it'}
       </p>
     )
   return (
@@ -189,7 +198,7 @@ export function Replay({ scene }: { scene: Scene }) {
       <div ref={host} className="stage" inert={covers} />
       {lost && (
         <div className="status lost" role="alert">
-          <p>The browser stopped the 3D view to save memory</p>
+          <p>The browser stopped the 3D view</p>
           <button
             className="text-button"
             onClick={() => {
@@ -201,7 +210,7 @@ export function Replay({ scene }: { scene: Scene }) {
           </button>
         </div>
       )}
-      {drawn && <Tags stage={drawn} scene={scene} lap={lap} best={best} clock={clock} />}
+      {drawn && !lost && <Tags stage={drawn} scene={scene} lap={lap} best={best} clock={clock} />}
       <header inert={covers}>
         <div>
           <h1>lap3d</h1>
@@ -212,7 +221,7 @@ export function Replay({ scene }: { scene: Scene }) {
         </div>
         <nav>
           <button
-            ref={nav.laps}
+            ref={(element) => void (nav.current.laps = element)}
             className="text-button"
             aria-expanded={panel === 'laps'}
             onClick={() => setPanel((p) => (p === 'laps' ? null : 'laps'))}
@@ -221,7 +230,7 @@ export function Replay({ scene }: { scene: Scene }) {
             Laps
           </button>
           <button
-            ref={nav.report}
+            ref={(element) => void (nav.current.report = element)}
             className="text-button"
             aria-expanded={panel === 'report'}
             onClick={() => setPanel((p) => (p === 'report' ? null : 'report'))}
@@ -237,6 +246,7 @@ export function Replay({ scene }: { scene: Scene }) {
       </header>
 
       <section ref={bar} className="panel" aria-label="Replay" inert={covers}>
+        <Sticks lap={lap} best={best} rate={scene.rate} clock={clock} />
         <div className="figures">
           <Figures lap={lap} best={best} isBest={chosen === scene.best} rate={scene.rate} clock={clock} />
           {!reduced && (
@@ -278,7 +288,7 @@ export function Replay({ scene }: { scene: Scene }) {
       <div ref={beside} className="beside">
         {panel === 'laps' && <Laps scene={scene} chosen={chosen} onChoose={choose} onClose={() => setPanel(null)} />}
         {panel === 'report' && (
-          <Report scene={scene} lap={lap} best={best} clock={clock} onPart={playPart} onClose={() => setPanel(null)} />
+          <Report scene={scene} lap={lap} best={best} clock={clock} onPart={playPart} onMoment={showMoment} onClose={() => setPanel(null)} />
         )}
       </div>
       <About dialog={about} />

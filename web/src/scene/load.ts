@@ -11,6 +11,27 @@ export type Gate = {
   corners: [Vec3, Vec3, Vec3, Vec3]
 }
 
+export type Cause = {
+  kind: 'way' | 'entry' | 'turn' | 'throttle'
+  text: string
+  /** Seconds from the start of the lap: the moment to look at */
+  time: number
+  /** Its share of the lost time. Negative: the lap won time here */
+  seconds: number
+}
+
+export type Pilot = {
+  /** g */
+  maxLoad: number
+  /** 0 to 1, average */
+  throttle: number
+  /** Metres from the drone to the nearest edge of a gate, the smallest of the lap */
+  margin: number
+  marginGate: number
+  /** Full travels of the roll, the pitch and the yaw stick per second */
+  stickTravel: number
+}
+
 export type LapHead = {
   flight: string
   /** From 1 in each flight */
@@ -25,6 +46,9 @@ export type LapHead = {
   length: number
   /** m/s */
   topSpeed: number
+  pilot: Pilot
+  /** For each of the 7 parts, the largest first, and then the largest gain. Empty: no clear cause, or no lost time */
+  causes: Cause[][]
   samples: number
 }
 
@@ -50,15 +74,21 @@ export type Lap = LapHead & {
   speed: Float32Array
   /** Where the lap is on the track: 0 at the start gate, 7 at the end. It never goes back */
   place: Float32Array
+  /** roll, pitch, yaw from -1 to 1 and throttle from 0 to 1, of each sample */
+  sticks: Float32Array
+  /** g */
+  load: Float32Array
 }
 
 export type Scene = Omit<Header, 'laps'> & { laps: Lap[] }
 
-const MAGIC = 'LAP3D001'
+const MAGIC = 'LAP3D002'
 const POSITION_STEP = 0.001
 const ROTATION_STEP = 1 / 32767
 const SPEED_STEP = 0.001
 const PLACE_STEP = 1 / 9000
+const STICK_STEP = 0.001
+const LOAD_STEP = 0.001
 
 export function decode(raw: ArrayBuffer): Scene {
   const text = new TextDecoder()
@@ -78,6 +108,8 @@ export function decode(raw: ArrayBuffer): Scene {
   const rotation = column(Int16Array, 4, ROTATION_STEP)
   const speed = column(Uint16Array, 1, SPEED_STEP)
   const place = column(Uint16Array, 1, PLACE_STEP)
+  const sticks = column(Int16Array, 4, STICK_STEP)
+  const load = column(Uint16Array, 1, LOAD_STEP)
 
   let first = 0
   const laps = header.laps.map((lap) => {
@@ -89,6 +121,8 @@ export function decode(raw: ArrayBuffer): Scene {
       rotation: rotation.subarray(a * 4, b * 4),
       speed: speed.subarray(a, b),
       place: place.subarray(a, b),
+      sticks: sticks.subarray(a * 4, b * 4),
+      load: load.subarray(a, b),
     }
   })
   return { ...header, laps }
