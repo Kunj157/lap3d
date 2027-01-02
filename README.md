@@ -50,17 +50,19 @@ The check by the second program is from 2027-01-02. `uv run python -m lap3d.buil
 
 ### How good is the calculated lap?
 
-A model looks for the fastest line through all gates. Its thrust limit is the effort of the best lap, 4.1 g, measured with the accelerometer. The limits for the turns and the drag come from the flights too. No number is fitted to a lap time.
+A model looks for the fastest line through all gates. Its thrust limit is the effort of the best lap, 4.1 g, measured with the accelerometer. The limits for the turns and the drag come from the flights too. None of these numbers is fitted to a lap time.
 
 | Test | Result |
 | --- | --- |
 | The model on the real lines of 37 laps (without the first lap of each flight), 15 cm of play | +0.5 % off the real time (median), 2.8 % for 90 % of the laps, 3.8 % at most. 34 of 37 laps are within 3 % |
-| The search starts from four other real laps | 3.898 s each time |
+| A simple point on the same lines, with one fitted factor (limit = 1.05 x effort) | All 37 laps are within 3 %, 2.8 % at most |
+| A second program flies the calculated line, with its own code | 3.898 s for a line of 3.898 s |
+| The search starts from four other real laps | 3.903 s each time |
 | Gate distance 20 or 40 cm in place of 30 cm | 3.81 or 3.99 s |
-| Drag a third smaller or larger | 3.87 or 3.93 s |
+| Drag a third smaller or larger | 3.88 or 3.93 s |
 | A third more steps | 3.92 s |
 
-The model knows the track by heart, makes no mistake and does not need to see the next gate. So read 3.90 s as about 3.8 to 4.0 s, and not as a time that the pilot must reach. `uv run --extra fastest python -m lap3d.fastest --check` prints the lap and the first test in about 2 minutes. [docs/contract.md](docs/contract.md) has all assumptions.
+The model knows the track by heart, makes no mistake and does not need to see the next gate. So read 3.90 s as about 3.8 to 4.0 s, and not as a time that the pilot must reach. `uv run --extra fastest python -m lap3d.fastest --check` prints the lap and the first two tests in about 2 minutes. The second program is from 2027-01-02, and it checked the version before a small change of the gate size (3.898 s, now 3.903 s). [docs/contract.md](docs/contract.md) has all assumptions.
 
 ## Try it
 
