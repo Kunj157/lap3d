@@ -43,16 +43,24 @@ test('has 43 laps, and a picked lap shows its time', async ({ page }) => {
 test('each camera draws a different picture', async ({ page }) => {
   await open(page)
   await button(page, 'Pause').click()
-  const pictures = new Set<string>()
   const { width, height } = page.viewportSize()!
+  const clip = { x: 0, y: height * 0.25, width, height: height * 0.25 } // only the hall, without the buttons
+  const pictures: string[] = []
   for (const name of ['Chase', 'Cockpit', 'Side', 'Track']) {
     await button(page, name).click()
     await expect(button(page, name)).toHaveAttribute('aria-pressed', 'true')
-    await page.waitForTimeout(2500) // the camera glides to its new place
-    const clip = { x: 0, y: height * 0.25, width, height: height * 0.25 } // only the hall, without the buttons
-    pictures.add((await page.screenshot({ clip })).toString('base64'))
+    let last = ''
+    // The camera glides to its new place. Wait until the picture is a new one and stands still.
+    await expect
+      .poll(async () => {
+        const now = (await page.screenshot({ clip })).toString('base64')
+        const still = now === last
+        last = now
+        return still && !pictures.includes(now)
+      }, { intervals: [1000] })
+      .toBe(true)
+    pictures.push(last)
   }
-  expect(pictures.size).toBe(4)
   expect(errors).toEqual([])
 })
 
