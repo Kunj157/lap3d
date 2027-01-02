@@ -1,14 +1,14 @@
 import { useEffect, useRef } from 'react'
 import type { Clock } from '../scene/clock'
-import { timeDifference } from '../scene/compare'
-import { signedSeconds } from '../scene/format'
+import { distanceAt, timeDifference } from '../scene/compare'
+import { centimetres, signedSeconds } from '../scene/format'
 import type { Lap, Line } from '../scene/load'
 import { between, placeAt } from '../scene/sample'
 
-type Props = { lap: Lap; rival: Line; rate: number; clock: Clock }
+type Props = { lap: Lap; rival: Line; camera: boolean; rate: number; clock: Clock }
 
 /** The numbers of this moment. They change with each picture, so they do not go through React. */
-export function Figures({ lap, rival, rate, clock }: Props) {
+export function Figures({ lap, rival, camera, rate, clock }: Props) {
   const time = useRef<HTMLElement>(null)
   const speed = useRef<HTMLElement>(null)
   const difference = useRef<HTMLElement>(null)
@@ -18,11 +18,13 @@ export function Figures({ lap, rival, rate, clock }: Props) {
       const { a, b, w } = between(lap, t, rate)
       time.current!.textContent = `${t.toFixed(2)} s`
       speed.current!.textContent = `${(lap.speed[a] * (1 - w) + lap.speed[b] * w).toFixed(1)} m/s`
-      difference.current!.textContent = lap === rival ? 'Best lap' : signedSeconds(timeDifference(lap, rival, placeAt(lap, t, rate), rate), 2)
+      difference.current!.textContent = camera
+        ? centimetres(distanceAt(lap, rival, t, rate))
+        : lap === rival ? 'Best lap' : signedSeconds(timeDifference(lap, rival, placeAt(lap, t, rate), rate), 2)
     }
     show()
     return clock.subscribe(show)
-  }, [lap, rival, rate, clock])
+  }, [lap, rival, camera, rate, clock])
   return (
     <>
       <p className="lap-figure">
@@ -36,7 +38,7 @@ export function Figures({ lap, rival, rate, clock }: Props) {
         <b ref={speed} />
       </p>
       <p>
-        <span>{lap === rival ? 'This is the' : 'Difference'}</span>
+        <span>{lap === rival ? 'This is the' : camera ? 'Camera off by' : 'Difference'}</span>
         <b ref={difference} />
       </p>
     </>

@@ -98,6 +98,22 @@ A part is explained when the lap loses 0.02 s or more against the best lap. The 
 - The moment of a cause: for `entry` the gate pass, for `turn` the lowest speed, for `way` the place where the lap is farthest away from the best lap at the same place, for `throttle` the place where its throttle is the most behind.
 - If a turn part has a longer way and the turn starts 0.2 m or more later, the sentence says that too. The turn parts come from all laps together.
 
+## The camera line
+
+`lap3d.vision` calculates the flight from the pictures of the drone and its IMU. The path does not use the motion capture of the drone. These things come from it, and they stay the same for a flight without it:
+
+- The map: the gate corners, and the side from which each gate is flown.
+- The values of the camera, calibrated once on the training flights.
+- The two delays of the IMU (0.018 s and 0.044 s). They were first found with all six flights. The training flights alone lead to the same choice: 0.022 s for the gyro makes the line 1 to 2 mm worse there.
+- The floor is at z = 0. At the start, the drone stands less than 1 m above it. This only sorts out wrong first poses.
+
+- **Camera time:** a picture with the time t shows the drone at t - 0.0335 s on the motion capture clock.
+- **Corners:** a model finds the inner corners of the gates in each picture: top left, top right, bottom right, bottom left, as the camera sees them. From behind, left and right change places.
+- **Start:** the drone stands on the floor. One whole gate and the direction of the gravity give the first pose.
+- **Path:** a Kalman filter moves the pose with the IMU and corrects it with each corner. `live` is the path with the pictures so far. After the flight, a second pass from the end to the start uses all pictures, and this is the line on the page.
+- **Split:** the corner model learns from 13p, 14p, 15p and 17p. All choices were made with 18p. 16p was used once, for the numbers in the README. Before that, its labels were only used to see that the calibration of the dataset does not fit, and no setting came from it. Whole flights are apart from each other, because two pictures after each other are almost the same.
+- **Error:** the distance to the motion capture at each picture, over the whole flight, with the start and the landing.
+
 ## The calculated lap
 
 `lap3d.fastest` looks for the fastest lap with the effort of the best real lap. It is an estimate with these assumptions:
@@ -114,9 +130,11 @@ A part is explained when the lap loses 0.02 s or more against the best lap. The 
 
 ## race.scene
 
+The format stays from version 1.0.0 of this project on. A reader of `LAP3D003` reads each later `LAP3D003` file. Such a file can have new keys in the header and new kinds in `others`, and a reader skips what it does not know.
+
 One gzip file, little endian. After unzip:
 
-1. 8 bytes: `LAP3D003`. A change of the layout needs a new number.
+1. 8 bytes: `LAP3D003`. A file that an old reader cannot read needs a new number.
 2. uint32: length of the header in bytes.
 3. The header: JSON, filled with spaces to a multiple of 4.
 4. Six arrays, one after the other. Each one holds lap after lap, in the order of the header.
@@ -141,11 +159,15 @@ gates       7 x {number, centre [3], normal [3], corners [4][3]}
 laps        {flight, number, start, time, gateTimes [8] from 0 to the lap time, length, topSpeed, samples,
              pilot {maxLoad, throttle, margin, marginGate, stickTravel},
              causes 7 x [{kind, text, time, seconds}], empty for a part without a clear cause}
-others      laps that nobody flew like this: {kind, time, gateTimes [8], length, topSpeed, samples, ...}
+others      lines that were not measured: {kind, time, gateTimes [8], length, topSpeed, samples, ...}
              kind "fastest": the calculated lap, with load: its thrust limit in g
+             kind "camera": laps[lap] as the camera and the IMU see it, at the same moments as the measured lap.
+             time, gateTimes, length, topSpeed: time and gateTimes are those of the measured lap, the other two
+             come from the camera path. ownGateTimes [8]: the gate times that the camera path itself gives,
+             from its own start, which is some ms beside the measured one. causes: as in a lap, from the report that uses only the camera and the recorder
 best        index of the best lap
 bestParts   7 x {time, lap}: the smallest time of each part and the lap that flew it
 madeUp      true in a scene with made-up values. The page then says so
 ```
 
-The tests of both languages read `web/src/scene/golden.scene`. `tests/make_golden.py` writes it. It has 2 laps and 1 other line with made-up values on the real gates, so nothing in it is a result.
+The tests of both languages read `web/src/scene/golden.scene`. `tests/make_golden.py` writes it. It has 2 laps and 2 other lines with made-up values on the real gates, so nothing in it is a result.

@@ -18,6 +18,8 @@ from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 BASE = "https://github.com/tii-racing/drone-racing-dataset/releases/download/v3.0.0/"
+# The gate corners that the corner model found in the pictures. They belong to this project, not to the dataset.
+CORNERS = "https://github.com/Kunj157/lap3d/releases/download/corners-1/"
 CHUNKS = {"autonomous": 3, "piloted": 7}
 DATA = Path(__file__).parents[2] / "data"
 CHECKSUMS = Path(__file__).with_name("checksums.json")
@@ -112,16 +114,31 @@ def fetch(flight: str, table: str = "cam_ts_sync", folder: Path = DATA) -> Path:
     """Return the local path of a table. Download it first if it is not there."""
     kind, name = member(flight, table)
     path = folder / Path(name).name
-    known = json.loads(CHECKSUMS.read_text()) if CHECKSUMS.exists() else {}
     if not path.exists():
         folder.mkdir(parents=True, exist_ok=True)
         unfinished = path.with_suffix(".part")
         with zipfile.ZipFile(io.BufferedReader(SplitFile(kind), BLOCK_BYTES)) as z:
             unfinished.write_bytes(z.read(name))  # zipfile compares the size and the CRC
         unfinished.rename(path)
+    return checked(path, "v3.0.0")
+
+
+def checked(path: Path, release: str) -> Path:
+    known = json.loads(CHECKSUMS.read_text()) if CHECKSUMS.exists() else {}
     if path.name in known and digest(path) != known[path.name]:
-        raise SourceError(f"{path} is not the file of release v3.0.0. Delete it and try again.")
+        raise SourceError(f"{path} is not the file of release {release}. Delete it and try again.")
     return path
+
+
+def fetch_corners(flight: str, folder: Path = DATA) -> Path:
+    """Return the local path of the corners that the model found in a flight. Download them first if needed."""
+    path = folder / f"corners-{flight}.npz"
+    if not path.exists():
+        folder.mkdir(parents=True, exist_ok=True)
+        unfinished = path.with_suffix(".part")
+        unfinished.write_bytes(get(CORNERS + path.name)[1])
+        unfinished.rename(path)
+    return checked(path, "corners-1")
 
 
 def main(flights: list[str]) -> int:

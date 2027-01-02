@@ -13,21 +13,21 @@ const TITLES: Record<Cause['kind'], [lost: string, won: string]> = {
   throttle: ['Less throttle', 'More throttle'],
 }
 
-type Props = { scene: Scene; lap: Lap; best: Lap; clock: Clock; onPart: (part: number) => void; onMoment: (time: number) => void; onClose: () => void }
+type Props = { scene: Scene; lap: Lap; best: Lap; isBest: boolean; camera: boolean; clock: Clock; onPart: (part: number) => void; onMoment: (time: number) => void; onClose: () => void }
 
+const MARGIN = 'Closest to a gate edge' // only from the motion capture
 const pilotRows: [string, (lap: Lap) => string][] = [
   ['Top speed', (lap) => `${lap.topSpeed.toFixed(1)} m/s`],
   ['Way', (lap) => metres(lap.length)],
   ['Highest load', (lap) => `${lap.pilot.maxLoad.toFixed(1)} g`],
   ['Average throttle', (lap) => `${(lap.pilot.throttle * 100).toFixed(0)} %`],
-  ['Closest to a gate edge', (lap) => `${(lap.pilot.margin * 100).toFixed(0)} cm`],
+  [MARGIN, (lap) => `${(lap.pilot.margin * 100).toFixed(0)} cm`],
   ['Stick travels per second', (lap) => lap.pilot.stickTravel.toFixed(1)],
 ]
 
-export function Report({ scene, lap, best, clock, onPart, onMoment, onClose }: Props) {
+export function Report({ scene, lap, best, isBest, camera, clock, onPart, onMoment, onClose }: Props) {
   const times = partTimes(lap)
   const differences = partDifferences(lap, best)
-  const isBest = lap === best
   const largest = Math.max(0.001, ...differences.map(Math.abs))
   const flight = scene.laps.filter((l) => l.flight === lap.flight).map((l) => l.time)
   const bound = sumOfBestParts(scene.bestParts)
@@ -49,6 +49,7 @@ export function Report({ scene, lap, best, clock, onPart, onMoment, onClose }: P
         </button>
       </div>
       <p>{isBest ? `The best lap: ${seconds(lap.time)}.` : `${seconds(lap.time)}, that is ${signedSeconds(lap.time - best.time)} against the best lap.`}</p>
+      {camera && <p className="note">This report comes from the camera and the recorder of the drone, without the motion capture.</p>}
 
       <h3>{isBest ? 'Time from gate to gate' : 'Where the time goes'}</h3>
       <ol className="part-list">
@@ -99,7 +100,7 @@ export function Report({ scene, lap, best, clock, onPart, onMoment, onClose }: P
           </tr>
         </thead>
         <tbody>
-          {pilotRows.map(([name, show]) => (
+          {pilotRows.filter(([name]) => !camera || name !== MARGIN).map(([name, show]) => (
             <tr key={name}>
               <th scope="row">{name}</th>
               <td>{show(lap)}</td>
@@ -109,24 +110,28 @@ export function Report({ scene, lap, best, clock, onPart, onMoment, onClose }: P
         </tbody>
       </table>
 
-      <h3>The flight</h3>
-      <dl>
-        <dt>Laps in flight {lap.flight}</dt>
-        <dd>{flight.length}</dd>
-        <dt>Fastest and slowest</dt>
-        <dd>
-          {Math.min(...flight).toFixed(2)} and {seconds(Math.max(...flight), 2)}
-        </dd>
-      </dl>
+      {!camera && (
+        <>
+          <h3>The flight</h3>
+          <dl>
+            <dt>Laps in flight {lap.flight}</dt>
+            <dd>{flight.length}</dd>
+            <dt>Fastest and slowest</dt>
+            <dd>
+              {Math.min(...flight).toFixed(2)} and {seconds(Math.max(...flight), 2)}
+            </dd>
+          </dl>
 
-      <h3>The best of each part</h3>
-      <dl>
-        <dt>Added together</dt>
-        <dd>{seconds(bound)}</dd>
-        <dt>Faster than the best lap by</dt>
-        <dd>{seconds(best.time - bound)}</dd>
-      </dl>
-      <p className="note">Nobody flew this lap. It is the sum of the best times from gate to gate.</p>
+          <h3>The best of each part</h3>
+          <dl>
+            <dt>Added together</dt>
+            <dd>{seconds(bound)}</dd>
+            <dt>Faster than the best lap by</dt>
+            <dd>{seconds(best.time - bound)}</dd>
+          </dl>
+          <p className="note">Nobody flew this lap. It is the sum of the best times from gate to gate.</p>
+        </>
+      )}
     </section>
   )
 }
