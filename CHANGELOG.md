@@ -4,6 +4,19 @@ All important changes are in this file. The format is [Keep a Changelog](https:/
 
 ## [Unreleased]
 
+## [0.3.0] - 2027-01-02
+
+### Added
+
+- Calculated fastest lap (`lap3d.fastest`): a model with limits from the flights looks for the fastest line through all gates with the effort of the best lap
+- The page can race each lap against the calculated lap
+- `lap3d.fastest --check` flies the real lines of 37 laps with the model and prints the error
+
+### Changed
+
+- The scene file has the number `LAP3D003`, with room for lines that nobody flew
+- On a phone, the panel takes less space
+
 ## [0.2.0] - 2027-01-02
 
 ### Added

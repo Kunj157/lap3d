@@ -1,10 +1,10 @@
-import type { Lap } from './load'
+import type { Line } from './load'
 
 /** The track has 7 gates. Place 0 is the first gate, place 7 the end of the lap. */
 export const GATES = 7
 
 /** Seconds from the start of the lap to the moment it is at this place. Place is 0 to 7. */
-export function timeAtPlace(lap: Lap, place: number, rate: number): number {
+export function timeAtPlace(lap: Line, place: number, rate: number): number {
   const at = Math.min(Math.max(place, 0), GATES)
   if (Number.isInteger(at)) return lap.gateTimes[at]
   const last = lap.samples - 1
@@ -36,17 +36,17 @@ function between(at: number, a: Knot, b: Knot): number {
 }
 
 /** Positive means the lap is slower than the other lap at this place. */
-export function timeDifference(lap: Lap, other: Lap, place: number, rate: number): number {
+export function timeDifference(lap: Line, other: Line, place: number, rate: number): number {
   return timeAtPlace(lap, place, rate) - timeAtPlace(other, place, rate)
 }
 
 /** The seven part times of a lap: part k runs from gate k to the next gate. */
-export function partTimes(lap: Lap): number[] {
+export function partTimes(lap: Line): number[] {
   return lap.gateTimes.slice(1).map((t, k) => t - lap.gateTimes[k])
 }
 
 /** The part times of one lap against the best lap. Positive means slower. */
-export function partDifferences(lap: Lap, best: Lap): number[] {
+export function partDifferences(lap: Line, best: Line): number[] {
   const mine = partTimes(lap)
   const theirs = partTimes(best)
   return mine.map((t, k) => t - theirs[k])

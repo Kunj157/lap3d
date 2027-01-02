@@ -15,9 +15,9 @@ export function About({ dialog }: { dialog: RefObject<HTMLDialogElement | null> 
         </p>
         <h3>What you see</h3>
         <ul>
-          <li>The yellow drone flies the lap that you picked. The pale drone flies the best lap. Both start at gate 1 at the same moment. The pale drone waits there when its lap ends.</li>
+          <li>The yellow drone flies the lap that you picked. The pale drone flies the best lap, or the calculated lap if you choose it. Both start at gate 1 at the same moment. The pale drone waits there when its lap ends.</li>
           <li>The ribbon is the way of the lap. It tilts with the drone, and its colour is the speed.</li>
-          <li>The curve below the numbers is the time lost against the best lap. Where it rises, the lap loses time.</li>
+          <li>The curve below the numbers is the time lost against the pale drone. Where it rises, the lap loses time.</li>
         </ul>
         <h3>The sticks and the load</h3>
         <p>
@@ -29,6 +29,13 @@ export function About({ dialog }: { dialog: RefObject<HTMLDialogElement | null> 
           A longer way costs time that the page can calculate. The rest is a slower pace. A model of all 43 laps shares it between the speed at the
           gate, the lowest speed in the turn and the throttle. On a flight that the model never saw, it misses the lost time of a part by 19 ms
           (median). It describes the laps of one pilot and proves nothing about other pilots.
+        </p>
+        <h3>The calculated lap</h3>
+        <p>
+          Nobody flew this lap. A model looks for the fastest line through all gates with a thrust of at most 4.1 g. That is the effort of the best
+          lap (the root mean square of its thrust). The model may turn as fast as the drone did, and it stays 30 cm away from the gate frames. On the real lines of 37 laps, the model needs the real time with a
+          median error of 0.5 %, and at most 3.8 %. It is an estimate: the model knows the track by heart, flies without mistakes and does not need to
+          see the next gate.
         </p>
         <h3>How the numbers work</h3>
         <p>

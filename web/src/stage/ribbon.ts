@@ -1,7 +1,7 @@
 // The way of a lap as a ribbon. It is as wide as the drone, tilts with it, and has the colour of the speed.
 import * as THREE from 'three'
 import { speedRgb } from '../scene/colour'
-import type { Lap } from '../scene/load'
+import type { Line } from '../scene/load'
 
 export type Ribbon = { mesh: THREE.Mesh; setTime: (seconds: number) => void; setDistance: (metres: number) => void; dispose: () => void }
 
@@ -14,7 +14,7 @@ type Look = { width: number; colour: number | null; flown: number; ahead: number
 export const CHOSEN_LOOK: Look = { width: 0.2, colour: null, flown: 0.95, ahead: 0.2 }
 export const GHOST_LOOK: Look = { width: 0.045, colour: 0xdff1ff, flown: 0.6, ahead: 0.22 }
 
-export function buildRibbon(lap: Lap, rate: number, domain: [number, number], look: Look): Ribbon {
+export function buildRibbon(lap: Line, rate: number, domain: [number, number], look: Look): Ribbon {
   const n = lap.samples
   const positions = new Float32Array(n * 6)
   const colours = new Float32Array(n * 6)

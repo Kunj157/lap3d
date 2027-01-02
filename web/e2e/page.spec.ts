@@ -54,6 +54,17 @@ test('a reason leads to its moment', async ({ page }) => {
   expect(errors).toEqual([])
 })
 
+test('races against the calculated lap', async ({ page }) => {
+  await open(page)
+  await button(page, 'Pause').click()
+  await expect(page.locator('.tag.ghost')).toHaveText('Best lap')
+  await button(page, /^Calculated, 3\.\d\d s$/).click()
+  await expect(page.locator('.tag.ghost')).toHaveText('Calculated lap')
+  await page.getByRole('slider').press('End')
+  await expect(page.locator('.figures b').last()).toHaveText(/^\+[01]\.\d\d s$/)
+  expect(errors).toEqual([])
+})
+
 test('each camera draws a different picture', async ({ page }) => {
   await open(page)
   await button(page, 'Pause').click()
