@@ -13,6 +13,11 @@ export function partName(part: number): string {
   return `${part}-${(part % 7) + 1}`
 }
 
+/** A distance in metres, shown in cm. */
+export function centimetres(value: number): string {
+  return `${(value * 100).toFixed(0)} cm`
+}
+
 export function metres(value: number): string {
   return `${value.toFixed(1)} m`
 }

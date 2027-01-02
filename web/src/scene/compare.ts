@@ -1,4 +1,5 @@
 import type { Line } from './load'
+import { between as sampleAt } from './sample'
 
 /** The track has 7 gates. Place 0 is the first gate, place 7 the end of the lap. */
 export const GATES = 7
@@ -40,6 +41,15 @@ export function timeDifference(lap: Line, other: Line, place: number, rate: numb
   return timeAtPlace(lap, place, rate) - timeAtPlace(other, place, rate)
 }
 
+/** Metres between two lines at the same time from the start. */
+export function distanceAt(lap: Line, other: Line, seconds: number, rate: number): number {
+  const at = (line: Line, axis: number) => {
+    const { a, b, w } = sampleAt(line, seconds, rate)
+    return line.position[a * 3 + axis] * (1 - w) + line.position[b * 3 + axis] * w
+  }
+  return Math.hypot(...[0, 1, 2].map((axis) => at(lap, axis) - at(other, axis)))
+}
+
 /** The seven part times of a lap: part k runs from gate k to the next gate. */
 export function partTimes(lap: Line): number[] {
   return lap.gateTimes.slice(1).map((t, k) => t - lap.gateTimes[k])
@@ -66,4 +76,15 @@ export function nearestToMedian(times: number[]): number {
     if (Math.abs(t - median) < Math.abs(times[best] - median)) best = i
   })
   return best
+}
+
+/** The median distance between two lines in each of the seven parts of the lap, in metres. */
+export function partDistances(lap: Line, other: Line, rate: number): number[] {
+  return partTimes(lap).map((time, k) => {
+    const steps = Math.max(Math.round(time * rate), 1)
+    const values = Array.from({ length: steps + 1 }, (_, i) =>
+      distanceAt(lap, other, lap.gateTimes[k] + (i / steps) * time, rate),
+    )
+    return values.sort((a, b) => a - b)[steps >> 1]
+  })
 }

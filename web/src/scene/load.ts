@@ -55,8 +55,13 @@ export type LapHead = LineHead & {
   causes: Cause[][]
 }
 
-/** A lap that nobody flew like this. fastest: calculated, with this thrust limit in g */
-export type OtherHead = LineHead & { kind: 'fastest'; load: number }
+/**
+ * A lap that nobody measured like this.
+ * fastest: calculated, with this thrust limit in g.
+ * camera: the lap with this index, as the camera of the drone and the IMU see it, at the same moments as the
+ *   measured lap. ownGateTimes are the gate times that the camera path itself gives, from its own start.
+ */
+export type OtherHead = LineHead & ({ kind: 'fastest'; load: number } | { kind: 'camera'; lap: number; ownGateTimes: number[] })
 
 export type Header = {
   /** Samples per second */

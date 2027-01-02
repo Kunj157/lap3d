@@ -118,6 +118,19 @@ def pair_laps(real: list[Lap], seen: list[Lap]) -> list[tuple[Lap, Lap | None]]:
     return pairs
 
 
+def camera_lines(real: list[Lap], seen: Seen) -> list[tuple[int, Lap, Lap]]:
+    """Return (index, line, own lap) for each real lap that the camera saw.
+
+    The line is the camera path between the gate times of the real lap, so both can be compared at the same moments.
+    The own lap has the gate times that the camera path itself gives.
+    """
+    return [
+        (k, replace(own, number=lap.number, gate_times=lap.gate_times), own)
+        for k, (lap, own) in enumerate(pair_laps(real, seen.laps))
+        if own is not None
+    ]
+
+
 def compare(flight: Flight, gates: list[Gate], corners: Corners, seen: Seen) -> str:
     def both(name: str, values: np.ndarray, unit: str, digits: int = 1) -> str:
         return (

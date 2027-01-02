@@ -20,9 +20,11 @@ from .pilot import LapMeasures, PartMeasures, load_at, measure_lap, measure_part
 from .scene import write_scene
 from .source import RACE_FLIGHTS, fetch
 from .track import Gate, find_gates, mean_gates
+from .vision.fly import camera_lines, compare, corners_file, see_flight
 
 OUT = Path(__file__).parents[2] / "web/public/race.scene"
 RATE = 120  # samples per second, as in the tables
+CAMERA_FLIGHT = "16p"  # the test flight: the corner model never saw its pictures
 PART_NAMES = ("1-2", "2-3", "3-4", "4-5", "5-6", "6-7", "7-1")
 
 
@@ -190,12 +192,24 @@ def main(arguments: list[str]) -> int:
     line = resample(calculated.flight, calculated, RATE)
     line = replace(line, place=place_on_track(line, calculated, samples[best], laps[best], RATE))
     others = [{"kind": "fastest", "load": round(limits.thrust, 2), **line_header(calculated)}]
+    lines = [line]
+    if corners_file(CAMERA_FLIGHT).exists():
+        seen = see_flight(CAMERA_FLIGHT)
+        print(compare(*seen))
+        first = next(k for k, lap in enumerate(laps) if lap.flight.name == CAMERA_FLIGHT)
+        for k, lap, own in camera_lines([lap for lap in laps if lap.flight.name == CAMERA_FLIGHT], seen[-1]):
+            line = resample(lap.flight, lap, RATE)
+            lines.append(replace(line, place=placed[first + k].place))
+            gate_times = [round(float(t), 4) for t in own.gate_times - own.start]
+            others.append(
+                {"kind": "camera", "lap": first + k, "ownGateTimes": gate_times, **line_header(lap)}
+            )
     pilot = [
         pilot_header(measure_lap(lap, gates_of[lap.flight.name], controls[lap.flight.name])) for lap in laps
     ]
     OUT.parent.mkdir(parents=True, exist_ok=True)
     head = header(mean_gates([gates for _, gates, _ in human]), laps, pilot, causes, others)
-    write_scene(OUT, head, placed, [line])
+    write_scene(OUT, head, placed, lines)
     print(f"{OUT.name}: {OUT.stat().st_size / 1e6:.2f} MB")
     return 0
 

@@ -1,31 +1,35 @@
 import { type PointerEvent, useEffect, useMemo, useRef } from 'react'
 import type { Clock } from '../scene/clock'
-import { partDifferences, timeDifference } from '../scene/compare'
+import { distanceAt, partDifferences, partDistances, timeDifference } from '../scene/compare'
 import { signedSeconds } from '../scene/format'
 import type { Lap, Line } from '../scene/load'
 import { placeAt } from '../scene/sample'
 
-type Props = { lap: Lap; rival: Line; rate: number; clock: Clock; onSeek: (time: number) => void }
+type Props = { lap: Lap; rival: Line; camera: boolean; rate: number; clock: Clock; onSeek: (time: number) => void }
 
 const STEPS = 300
 const SMALLEST_RANGE = 0.1 // s, so that the best lap is a flat line and not noise
 const KEY_STEP = 0.05 // s
 
-/** The scrub bar is the time lost against the rival, with the gates as marks. */
-export function Strip({ lap, rival, rate, clock, onSeek }: Props) {
+/**
+ * The scrub bar is the time lost against the rival, with the gates as marks.
+ * For the camera line, it is the distance to the measured line, with the median of each part in cm.
+ */
+export function Strip({ lap, rival, camera, rate, clock, onSeek }: Props) {
   const box = useRef<HTMLDivElement>(null)
   const head = useRef<HTMLElement>(null)
   const { area, line, zero } = useMemo(() => {
-    const values = Array.from({ length: STEPS + 1 }, (_, i) =>
-      timeDifference(lap, rival, placeAt(lap, (i / STEPS) * lap.time, rate), rate),
-    )
+    const values = Array.from({ length: STEPS + 1 }, (_, i) => {
+      const time = (i / STEPS) * lap.time
+      return camera ? distanceAt(lap, rival, time, rate) : timeDifference(lap, rival, placeAt(lap, time, rate), rate)
+    })
     const low = Math.min(0, ...values)
     const high = Math.max(SMALLEST_RANGE, ...values)
     const y = (v: number) => (94 - ((v - low) / (high - low)) * 88).toFixed(2)
     const points = values.map((v, i) => `${i},${y(v)}`).join('L')
     return { line: `M${points}`, area: `M0,${y(0)}L${points}L${STEPS},${y(0)}Z`, zero: y(0) }
-  }, [lap, rival, rate])
-  const parts = partDifferences(lap, rival)
+  }, [lap, rival, camera, rate])
+  const parts = camera ? partDistances(lap, rival, rate) : partDifferences(lap, rival)
   const worst = parts.indexOf(Math.max(...parts))
 
   useEffect(() => {
@@ -90,7 +94,7 @@ export function Strip({ lap, rival, rate, clock, onSeek }: Props) {
             className={lap === rival ? undefined : k === worst ? 'worst' : d < -0.0005 ? 'gain' : undefined}
             style={{ width: `${((lap.gateTimes[k + 1] - lap.gateTimes[k]) / lap.time) * 100}%` }}
           >
-            {lap === rival ? `${k + 1}-${((k + 1) % 7) + 1}` : signedSeconds(d, 2).replace(' s', '')}
+            {lap === rival ? `${k + 1}-${((k + 1) % 7) + 1}` : camera ? (d * 100).toFixed(0) : signedSeconds(d, 2).replace(' s', '')}
           </span>
         ))}
       </div>

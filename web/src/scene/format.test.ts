@@ -1,9 +1,15 @@
 import { describe, expect, it } from 'vitest'
-import { metres, partName, seconds, signedSeconds } from './format'
+import { centimetres, metres, partName, seconds, signedSeconds } from './format'
 
 describe('seconds', () => {
   it('shows three decimals', () => {
     expect(seconds(4.1542)).toBe('4.154 s')
+  })
+})
+
+describe('centimetres', () => {
+  it('shows whole centimetres', () => {
+    expect(centimetres(0.0421)).toBe('4 cm')
   })
 })
 
