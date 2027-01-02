@@ -104,6 +104,6 @@ def write_table(path: Path, columns: dict[str, np.ndarray]) -> None:
     names = [name for group in COLUMNS.values() for name in group]
     n = len(next(iter(columns.values())))
     values = np.column_stack([columns.get(name, np.zeros(n)) for name in names])
-    lines = ["timestamp,img_filename," + ",".join(names)]
-    lines += [",".join(["0", "frame.jpg", *(repr(float(x)) for x in row)]) for row in values]
+    lines = ["img_filename," + ",".join(names)]
+    lines += [",".join(["frame.jpg", *(repr(float(x)) for x in row)]) for row in values]
     Path(path).write_text("\n".join(lines) + "\n")

@@ -21,6 +21,8 @@ BASE = "https://github.com/tii-racing/drone-racing-dataset/releases/download/v3.
 CHUNKS = {"autonomous": 3, "piloted": 7}
 DATA = Path(__file__).parents[2] / "data"
 CHECKSUMS = Path(__file__).with_name("checksums.json")
+# Small tables in the rate of the recording: sticks (100 per second) and IMU (500 per second).
+RAW_TABLES = ("channels", "imu")
 RACE_FLIGHTS = tuple(f"{n}{kind}" for kind in "pa" for n in range(13, 19))
 
 # One range request. Larger blocks mean fewer requests, and a cut connection loses more.
@@ -96,6 +98,8 @@ def member(flight: str, table: str) -> tuple[str, str]:
     """Return the zip and the name in the zip of one table."""
     kind = {"a": "autonomous", "p": "piloted"}[flight[-1]]
     folder = f"flight-{flight}-{track_of(flight)}"
+    if table in RAW_TABLES:
+        return kind, f"{kind}/{folder}/csv_raw/ros2bag_dump/{table}_{folder}.csv"
     return kind, f"{kind}/{folder}/{folder}_{table}.csv"
 
 
