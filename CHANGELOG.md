@@ -6,6 +6,13 @@ All important changes are in this file. The format is [Keep a Changelog](https:/
 
 ### Added
 
+- The flight from the camera and the IMU of the drone (`lap3d.vision`), without motion capture
+- The page shows the camera line of flight 16p next to the measured line, with the distance between them
+- The lap report from the camera only, and its difference to the measured report
+- `notebooks/corners.ipynb` trains the corner model on Kaggle
+
+### Added
+
 - Calculated fastest lap (`lap3d.fastest`): a model with limits from the flights looks for the fastest line through all gates with the effort of the best lap
 - The page can race each lap against the calculated lap
 - `lap3d.fastest --check` flies the real lines of 37 laps with the model and prints the error

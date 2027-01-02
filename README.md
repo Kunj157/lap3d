@@ -17,7 +17,8 @@ The page has 43 laps from 6 flights of a human pilot, recorded with motion captu
 5. **Pilot:** the recorded sticks and the IMU give the throttle, the stick movement and the load.
 6. **Reasons:** a longer way costs time that is simple to calculate. A model of all laps shares the rest between the speed at the gate, the lowest speed in the turn and the throttle.
 7. **Calculated lap:** a model with the limits from the flights looks for the fastest line through all gates.
-8. **Page:** a web page draws the hall, the drones and the report from one file of 0.6 MB.
+8. **Camera:** a small model finds the gate corners in the pictures of the drone. A Kalman filter joins them with the IMU and gives the flight without motion capture.
+9. **Page:** a web page draws the hall, the drones and the report from one file of 0.6 MB.
 
 ## Results
 
@@ -63,6 +64,14 @@ A model looks for the fastest line through all gates. Its thrust limit is the ef
 | A third more steps | 3.92 s |
 
 The model knows the track by heart, makes no mistake and does not need to see the next gate. So read 3.90 s as about 3.8 to 4.0 s, and not as a time that the pilot must reach. `uv run --extra fastest python -m lap3d.fastest --check` prints the lap and the first two tests in about 2 minutes. The second program is from 2027-01-02, and it checked the version before a small change of the gate size (3.898 s, now 3.903 s). [docs/contract.md](docs/contract.md) has all assumptions.
+
+### How good is the camera line?
+
+The drone has a camera and a motion sensor (IMU). `lap3d.vision` calculates the flight from these two, and the motion capture is the truth to compare with. The corner model learns from flights 13p, 14p, 15p and 17p. All choices are made with 18p. Flight 16p is the final test, used once.
+
+<!-- camera table -->
+
+`uv run python -m lap3d.vision.fly 16p` prints these numbers. The line needs the map of the gates, and [docs/contract.md](docs/contract.md) lists everything else that it gets.
 
 ## Try it
 
