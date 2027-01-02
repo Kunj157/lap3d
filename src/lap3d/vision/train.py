@@ -259,7 +259,11 @@ def main(argv: list[str]) -> int:
     parser.add_argument("--rate", type=float, default=1e-3)
     parser.add_argument("--every", type=int, default=1, help="use only each n-th picture")
     parser.add_argument(
-        "--shrink", type=int, default=1, help="make the pictures smaller, for a run without a GPU"
+        "--shrink",
+        type=int,
+        default=1,
+        choices=(1, 2, 4),
+        help="make the pictures smaller, for a run without a GPU",
     )
     parser.add_argument("--workers", type=int, default=4)
     parser.add_argument("--scratch", action="store_true", help="start without the ImageNet weights")

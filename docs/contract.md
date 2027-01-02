@@ -100,7 +100,12 @@ A part is explained when the lap loses 0.02 s or more against the best lap. The 
 
 ## The camera line
 
-`lap3d.vision` calculates the flight from the pictures of the drone and its IMU. The motion capture is not used, except for two things: the map of the gates, and the values of the camera, which were calibrated once on the training flights.
+`lap3d.vision` calculates the flight from the pictures of the drone and its IMU. The path does not use the motion capture of the drone. These things come from it, and they stay the same for a flight without it:
+
+- The map: the gate corners, and the side from which each gate is flown.
+- The values of the camera, calibrated once on the training flights.
+- The two delays of the IMU (0.018 s and 0.044 s). They were first found with all six flights. The training flights alone lead to the same choice: 0.022 s for the gyro makes the line 1 to 2 mm worse there.
+- The floor is at z = 0. At the start, the drone stands less than 1 m above it. This only sorts out wrong first poses.
 
 - **Camera time:** a picture with the time t shows the drone at t - 0.0335 s on the motion capture clock.
 - **Corners:** a model finds the inner corners of the gates in each picture: top left, top right, bottom right, bottom left, as the camera sees them. From behind, left and right change places.
@@ -159,7 +164,7 @@ others      lines that were not measured: {kind, time, gateTimes [8], length, to
              kind "camera": laps[lap] as the camera and the IMU see it, at the same moments as the measured lap.
              time, gateTimes, length, topSpeed: time and gateTimes are those of the measured lap, the other two
              come from the camera path. ownGateTimes [8]: the gate times that the camera path itself gives,
-             from its own start. causes: as in a lap, from the report that uses only the camera and the recorder
+             from its own start, which is some ms beside the measured one. causes: as in a lap, from the report that uses only the camera and the recorder
 best        index of the best lap
 bestParts   7 x {time, lap}: the smallest time of each part and the lap that flew it
 madeUp      true in a scene with made-up values. The page then says so

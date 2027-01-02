@@ -180,7 +180,10 @@ def see_camera(
         }
         for k, lap, own in found
     ]
-    lines = [replace(resample(lap.flight, lap, RATE), place=samples[k].place) for k, lap, _ in found]
+    lines = []
+    for _, lap, _ in found:
+        line = resample(lap.flight, lap, RATE)
+        lines.append(replace(line, place=place_on_track(line, lap, samples[best], laps[best], RATE)))
     return heads, lines
 
 

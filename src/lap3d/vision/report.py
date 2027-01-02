@@ -6,8 +6,12 @@ import numpy as np
 
 from lap3d.causes import Cause, explain
 from lap3d.compare import Samples, place_on_track, resample
-from lap3d.laps import Lap
+from lap3d.laps import PARTS, Lap
 from lap3d.pilot import Control, PartMeasures, load_at, measure_parts, sticks_at
+
+
+class ReportError(Exception):
+    pass
 
 
 @dataclass(frozen=True)
@@ -31,6 +35,9 @@ def camera_report(
     The flight with the camera has nothing from the motion capture any more: its path comes from the camera, its sticks from the recorder, and the best lap is one of its laps.
     The other flights only help to find how many seconds go together with a lower speed.
     """
+    if best not in seen:
+        raise ReportError("the camera did not see the best lap, so there is nothing to compare with")
+    name = laps[best].flight.name
     laps, samples, measures = list(laps), list(samples), list(measures)
     for k, lap in seen.items():
         laps[k], measures[k] = lap, measure_parts(lap, control)
@@ -41,7 +48,15 @@ def camera_report(
         samples[k] = replace(
             samples[k], place=place_on_track(samples[k], lap, samples[best], laps[best], rate)
         )
-    return Report(laps, measures, explain(laps, samples, measures, best, rate))
+    # A lap of this flight that the camera did not see has only measured values, so it does not count.
+    use = [k for k, lap in enumerate(laps) if k in seen or lap.flight.name != name]
+    causes = [[[] for _ in range(PARTS)] for _ in laps]
+    found = explain(
+        [laps[k] for k in use], [samples[k] for k in use], [measures[k] for k in use], use.index(best), rate
+    )
+    for k, own in zip(use, found, strict=True):
+        causes[k] = own
+    return Report(laps, measures, causes)
 
 
 def compare_reports(measured: Report, camera: Report, seen: list[int], best: int) -> str:

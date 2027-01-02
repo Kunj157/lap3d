@@ -306,7 +306,7 @@ export function Replay({ scene }: { scene: Scene }) {
                 </button>
               )}
               {seen && (
-                <button aria-pressed={camera} onClick={() => race('camera')}>
+                <button aria-pressed={camera} title="The line from the camera of the drone, against the measured one" onClick={() => race('camera')}>
                   Camera
                 </button>
               )}

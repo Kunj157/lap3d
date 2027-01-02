@@ -110,24 +110,28 @@ export function Report({ scene, lap, best, isBest, camera, clock, onPart, onMome
         </tbody>
       </table>
 
-      <h3>The flight</h3>
-      <dl>
-        <dt>Laps in flight {lap.flight}</dt>
-        <dd>{flight.length}</dd>
-        <dt>Fastest and slowest</dt>
-        <dd>
-          {Math.min(...flight).toFixed(2)} and {seconds(Math.max(...flight), 2)}
-        </dd>
-      </dl>
+      {!camera && (
+        <>
+          <h3>The flight</h3>
+          <dl>
+            <dt>Laps in flight {lap.flight}</dt>
+            <dd>{flight.length}</dd>
+            <dt>Fastest and slowest</dt>
+            <dd>
+              {Math.min(...flight).toFixed(2)} and {seconds(Math.max(...flight), 2)}
+            </dd>
+          </dl>
 
-      <h3>The best of each part</h3>
-      <dl>
-        <dt>Added together</dt>
-        <dd>{seconds(bound)}</dd>
-        <dt>Faster than the best lap by</dt>
-        <dd>{seconds(best.time - bound)}</dd>
-      </dl>
-      <p className="note">Nobody flew this lap. It is the sum of the best times from gate to gate.</p>
+          <h3>The best of each part</h3>
+          <dl>
+            <dt>Added together</dt>
+            <dd>{seconds(bound)}</dd>
+            <dt>Faster than the best lap by</dt>
+            <dd>{seconds(best.time - bound)}</dd>
+          </dl>
+          <p className="note">Nobody flew this lap. It is the sum of the best times from gate to gate.</p>
+        </>
+      )}
     </section>
   )
 }

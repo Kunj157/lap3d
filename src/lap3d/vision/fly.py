@@ -109,8 +109,8 @@ def pair_laps(real: list[Lap], seen: list[Lap]) -> list[tuple[Lap, Lap | None]]:
     """Return for each real lap the seen lap that starts at the same moment, or None."""
     pairs = []
     for lap in real:
-        close = [other for other in seen if abs(other.start - lap.start) < 0.25]
-        pairs.append((lap, close[0] if close else None))
+        near = min(seen, key=lambda other: abs(other.start - lap.start), default=None)
+        pairs.append((lap, near if near and abs(near.start - lap.start) < 0.25 else None))
     return pairs
 
 
@@ -129,6 +129,8 @@ def camera_lines(real: list[Lap], seen: Seen) -> list[tuple[int, Lap, Lap]]:
 
 def compare(flight: Flight, gates: list[Gate], corners: Corners, seen: Seen) -> str:
     def both(name: str, values: np.ndarray, unit: str, digits: int = 1) -> str:
+        if not len(values):
+            return f"  {name}: none"
         return (
             f"  {name}: {np.median(values):.{digits}f} {unit} (median), "
             f"{np.percentile(values, 90):.{digits}f} {unit} for 90 %, largest {values.max():.{digits}f}"
@@ -140,7 +142,11 @@ def compare(flight: Flight, gates: list[Gate], corners: Corners, seen: Seen) -> 
     found = [(a, b) for a, b in pairs if b is not None]
     lines = [
         f"{flight.name}: {len(seen.path.time)} pictures, {seen.path.used.mean():.1f} corners used in each",
-        both("position from one picture alone", 100 * single_poses(flight, gates, corners), "cm"),
+        both(
+            "position from one picture alone (told which gate is which)",
+            100 * single_poses(flight, gates, corners),
+            "cm",
+        ),
         both("position in flight (filter with the pictures so far)", 100 * live, "cm"),
         both("position after the flight (all pictures)", 100 * far, "cm"),
         both("tilt", turn, "degrees"),
