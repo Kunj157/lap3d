@@ -4,6 +4,8 @@ All important changes are in this file. The format is [Keep a Changelog](https:/
 
 ## [Unreleased]
 
+## [0.3.0] - 2027-01-02
+
 ### Added
 
 - Calculated fastest lap (`lap3d.fastest`): a model with limits from the flights looks for the fastest line through all gates with the effort of the best lap
