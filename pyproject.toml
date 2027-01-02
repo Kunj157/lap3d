@@ -11,6 +11,10 @@ dependencies = [
   "scipy>=1.14",
 ]
 
+[project.optional-dependencies]
+# Only to train the corner model and to find the corners in the pictures.
+vision = ["pillow>=10", "torch>=2.5", "torchvision>=0.20"]
+
 [dependency-groups]
 dev = ["pytest>=8.3", "ruff>=0.8"]
 

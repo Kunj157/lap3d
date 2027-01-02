@@ -19,6 +19,7 @@ class Corners:
     picture: np.ndarray  # [m] index of the picture, rising
     pixels: np.ndarray  # [m, 4, 2] top left, top right, bottom right, bottom left, as the camera sees them
     seen: np.ndarray  # [m, 4] bool
+    score: np.ndarray | None = None  # [m, 4] 0 to 1, how sure the model is. None: labels
 
     def of(self, k: int) -> tuple[np.ndarray, np.ndarray]:
         """Return the pixels and the seen mask of the gates in picture k."""
@@ -45,3 +46,24 @@ def read_labels(folder: Path) -> Corners:
         pixels=table[..., :2] * [WIDTH, HEIGHT],
         seen=table[..., 2] > 0,
     )
+
+
+def save(path: Path, corners: Corners) -> None:
+    """Write the corners of a flight. 1/32 px is far below the error of a corner."""
+    np.savez_compressed(
+        path,
+        picture_time=np.round(corners.picture_time * 1e6).astype(np.int64),
+        picture=corners.picture.astype(np.uint16),
+        pixels=np.round(corners.pixels * 32).astype(np.int16),
+        seen=corners.seen,
+        score=np.round(
+            np.where(corners.seen, 1.0 if corners.score is None else corners.score, 0) * 255
+        ).astype(np.uint8),
+    )
+
+
+def read(path: Path) -> Corners:
+    with np.load(path) as z:
+        return Corners(
+            z["picture_time"] * 1e-6, z["picture"].astype(int), z["pixels"] / 32, z["seen"], z["score"] / 255
+        )

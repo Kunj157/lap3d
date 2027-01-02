@@ -18,6 +18,7 @@ from lap3d.vision.camera import Camera
 from lap3d.vision.corners import FROM_BEHIND, Corners
 
 GRAVITY = np.array([0.0, 0.0, -9.81])  # m/s²
+FLOOR_REACH = 1.0  # m. The drone stands on the floor at the start, at a height of about zero
 
 
 class PoseError(Exception):
@@ -139,25 +140,57 @@ def find_start(
     still = (motion.time >= motion.time[0]) & (motion.time < max(first, motion.time[0]) + 0.15)
     up = motion.load[still].mean(axis=0)
     up /= np.linalg.norm(up)
-    best: tuple[float, np.ndarray, np.ndarray] | None = None
+    found = []
     for k in range(min(pictures, len(corners.picture_time))):
         pixels, seen = corners.of(k)
         for m in np.flatnonzero(seen.all(axis=1)):
             rays = camera.rays(pixels[m])
             for gate in gates:
                 for order in (np.arange(4), FROM_BEHIND):
-                    found = solve_plane(rays, gate[order])
-                    if found is None:
+                    solution = solve_plane(rays, gate[order])
+                    if solution is None:
                         continue
-                    eye, axes = found
+                    eye, axes = solution
                     rotation = _put_upright(axes @ camera.rotation.T, up)
                     position = eye - rotation @ camera.position
-                    score = _explains(camera, gates, position, rotation, pixels, seen)
-                    if best is None or score > best[0]:
-                        best = score, position, rotation
-    if best is None:
-        raise PoseError("no whole gate in the first pictures")
+                    if abs(position[2]) > FLOOR_REACH:
+                        continue
+                    found.append(
+                        (_explains(camera, gates, position, rotation, pixels, seen), k, position, rotation)
+                    )
+    if not found:
+        raise PoseError("no whole gate in the first pictures shows a start on the floor")
+    found.sort(key=lambda x: -x[0])
+    best = max(
+        (
+            _settle(camera, gates, corners.of(k), position, rotation)
+            for _, k, position, rotation in found[:10]
+        ),
+        key=lambda x: x[0],
+    )
     return best[1], best[2]
+
+
+def _settle(camera, gates, picture, position, rotation) -> tuple[float, np.ndarray, np.ndarray]:
+    """Move the start until all gates of the picture fit best. Only the position and the heading change."""
+    pixels, seen = picture
+    for _ in range(10):
+        expected = see_gates(camera, gates, position, rotation)
+        order = corner_order(gates, position + rotation @ camera.position)
+        rows, errors = [], []
+        for m, g in match(expected, pixels, seen, 150.0):
+            slopes = _slopes(camera, gates[g][order[g]][seen[m]], position, rotation)
+            heading = slopes[:, :, 6:9] @ rotation.T[:, 2]
+            rows.append(np.concatenate([slopes[:, :, :3], heading[:, :, None]], axis=2).reshape(-1, 4))
+            errors.append((pixels[m] - expected[g])[seen[m]].ravel())
+        if not rows:
+            break
+        a, e = np.vstack(rows), np.concatenate(errors)
+        weight = 1 / np.maximum(np.abs(e), 5.0)  # a wrong corner pulls less
+        step = np.linalg.solve((a.T * weight) @ a + np.eye(4) * 1e-3, (a.T * weight) @ e)
+        position = position + step[:3]
+        rotation = Rotation.from_rotvec([0, 0, step[3]]).as_matrix() @ rotation
+    return _explains(camera, gates, position, rotation, pixels, seen), position, rotation
 
 
 def _put_upright(rotation: np.ndarray, up: np.ndarray) -> np.ndarray:
