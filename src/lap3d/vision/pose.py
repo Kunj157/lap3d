@@ -34,7 +34,7 @@ class Settings:
     gyro_drift: float = 0.002  # rad/s² per sqrt(Hz)
     load_drift: float = 0.05  # m/s³ per sqrt(Hz)
     pixel: float = 6.0  # px, one corner
-    reach: float = 5.0  # a corner farther than this many standard deviations is not this corner
+    reach: float = 3.0  # a corner farther than this many standard deviations is not this corner
     far: float = 60.0  # px, no gate is matched at a larger distance
 
 

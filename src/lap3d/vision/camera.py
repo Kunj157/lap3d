@@ -1,7 +1,7 @@
 """The camera of the drone: a fisheye model, its place on the drone and its delay.
 
-The dataset has a calibration with the standard lens model, which misses the gate corners by 31 pixels
-(median), because the lens is a fisheye. `calibrate` fits this model to the corner labels and the motion
+The dataset has a calibration with the standard lens model, which misses the gate corners by 29 pixels
+(median on flight 18p), because the lens is a fisheye. calibrate.py fits this model to the labels and the motion
 capture of the training flights. docs/contract.md has the axes.
 """
 
@@ -64,15 +64,15 @@ def from_vector(v: np.ndarray) -> Camera:
     return Camera(v[:2], v[2:4], v[4:8], v[8:11], Rotation.from_rotvec(v[11:14]).as_matrix(), float(v[14]))
 
 
-# Fitted by `calibrate` to flights 13p, 14p, 15p and 17p.
+# Printed by `python -m lap3d.vision.calibrate`, from flights 13p, 14p, 15p and 17p.
 RACE_CAMERA = from_vector(
     np.array(
         [
-            *(284.606932, 377.770865, 326.067480, 256.950582),
-            *(0.031192, -0.002435, 0.005585, -0.003435),
-            *(0.109642, -0.017252, 0.108211),
-            *(-0.520915, 0.524235, -1.484833),
-            0.033870,
+            *(285.357065, 378.978617, 326.913576, 257.217866),
+            *(0.015099, 0.037211, -0.028067, 0.005198),
+            *(0.099916, -0.013919, 0.096501),
+            *(-0.520040, 0.527441, -1.485816),
+            0.033467,
         ]
     )
 )
