@@ -125,9 +125,11 @@ A part is explained when the lap loses 0.02 s or more against the best lap. The 
 
 ## race.scene
 
+The format stays from version 1.0.0 of this project on. A reader of `LAP3D003` reads each later `LAP3D003` file. Such a file can have new keys in the header and new kinds in `others`, and a reader skips what it does not know.
+
 One gzip file, little endian. After unzip:
 
-1. 8 bytes: `LAP3D003`. A change of the layout needs a new number.
+1. 8 bytes: `LAP3D003`. A file that an old reader cannot read needs a new number.
 2. uint32: length of the header in bytes.
 3. The header: JSON, filled with spaces to a multiple of 4.
 4. Six arrays, one after the other. Each one holds lap after lap, in the order of the header.
@@ -163,4 +165,4 @@ bestParts   7 x {time, lap}: the smallest time of each part and the lap that fle
 madeUp      true in a scene with made-up values. The page then says so
 ```
 
-The tests of both languages read `web/src/scene/golden.scene`. `tests/make_golden.py` writes it. It has 2 laps and 1 other line with made-up values on the real gates, so nothing in it is a result.
+The tests of both languages read `web/src/scene/golden.scene`. `tests/make_golden.py` writes it. It has 2 laps and 2 other lines with made-up values on the real gates, so nothing in it is a result.

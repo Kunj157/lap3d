@@ -49,6 +49,20 @@ def test_a_changed_race_table_is_refused(monkeypatch, tmp_path):
         source.fetch("16p", folder=tmp_path)
 
 
+def test_corners_are_loaded_once_and_checked(monkeypatch, tmp_path):
+    asked = []
+    monkeypatch.setattr(source, "get", lambda url: (asked.append(url), ({}, b"corners"))[1])
+    path = source.fetch_corners("13p", folder=tmp_path)
+    assert path.read_bytes() == b"corners"
+    assert source.fetch_corners("13p", folder=tmp_path) == path
+    assert asked == [source.CORNERS + "corners-13p.npz"]
+    sums = tmp_path / "sums.json"
+    sums.write_text('{"corners-13p.npz": "another file"}')
+    monkeypatch.setattr(source, "CHECKSUMS", sums)
+    with pytest.raises(source.SourceError, match="not the file of release corners-1"):
+        source.fetch_corners("13p", folder=tmp_path)
+
+
 def test_the_names_follow_the_release():
     assert source.member("16p", "cam_ts_sync") == (
         "piloted",

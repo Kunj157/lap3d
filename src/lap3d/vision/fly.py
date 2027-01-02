@@ -17,7 +17,7 @@ from scipy.spatial.transform import Rotation
 from lap3d.flight import Flight, read_flight
 from lap3d.laps import Lap, find_laps
 from lap3d.pilot import LOAD_DELAY, STICK_DELAY
-from lap3d.source import DATA, fetch
+from lap3d.source import DATA, fetch, fetch_corners
 from lap3d.track import Gate, find_gates
 from lap3d.vision.calibrate import poses_at
 from lap3d.vision.camera import RACE_CAMERA
@@ -44,16 +44,12 @@ def read_motion(imu: Path, clock: float) -> Motion:
     return Motion(at, row[:, 4:7], load)
 
 
-def corners_file(flight: str, folder: Path = DATA) -> Path:
-    return folder / f"corners-{flight}.npz"
-
-
 def read_corners(flight: Flight, labels: bool, folder: Path = DATA) -> Corners:
     """Return the corners of a flight on its own clock."""
     corners = (
         read_labels(fetch_archive(flight.name, LABELS, folder))
         if labels
-        else read(corners_file(flight.name, folder))
+        else read(fetch_corners(flight.name, folder))
     )
     return replace(corners, picture_time=corners.picture_time - flight.clock)
 

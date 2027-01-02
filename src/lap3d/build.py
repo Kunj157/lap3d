@@ -29,7 +29,7 @@ from .pilot import (
 from .scene import Samples, write_scene
 from .source import RACE_FLIGHTS, fetch
 from .track import Gate, find_gates, mean_gates
-from .vision.fly import camera_lines, compare, corners_file, see_flight
+from .vision.fly import camera_lines, compare, see_flight
 from .vision.report import Report, camera_report, compare_reports
 
 OUT = Path(__file__).parents[2] / "web/public/race.scene"
@@ -229,11 +229,9 @@ def main(arguments: list[str]) -> int:
     line = replace(line, place=place_on_track(line, calculated, samples[best], laps[best], RATE))
     others = [{"kind": "fastest", "load": round(limits.thrust, 2), **line_header(calculated)}]
     lines = [line]
-    if corners_file(CAMERA_FLIGHT).exists():
-        measured = Report(laps, measures, causes)
-        heads, seen = see_camera(measured, placed, controls[CAMERA_FLIGHT], best)
-        others += heads
-        lines += seen
+    heads, seen = see_camera(Report(laps, measures, causes), placed, controls[CAMERA_FLIGHT], best)
+    others += heads
+    lines += seen
     pilot = [
         pilot_header(measure_lap(lap, gates_of[lap.flight.name], controls[lap.flight.name])) for lap in laps
     ]
