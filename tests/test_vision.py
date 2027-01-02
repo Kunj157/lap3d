@@ -13,6 +13,7 @@ from lap3d.vision.pose import (
     PoseError,
     corner_order,
     find_start,
+    fit_pose,
     see_gates,
     solve_plane,
     track,
@@ -90,6 +91,17 @@ def test_one_gate_gives_the_pose():
     eye, axes = solve_plane(rays, gate)
     assert eye == pytest.approx(position + rotation @ RACE_CAMERA.position, abs=0.01)
     assert axes == pytest.approx(rotation @ RACE_CAMERA.rotation, abs=0.01)
+
+
+def test_a_wrong_corner_pulls_only_a_little():
+    gates = made_up_gates()
+    position, rotation = np.array([-8.0, 0.0, 1.0]), Rotation.from_euler("ZYX", [0.5, 0.5, 0.1]).as_matrix()
+    points = gates[:2].reshape(-1, 3)
+    pixels = RACE_CAMERA.see(points, position, rotation)
+    pixels[3] += [80, -50]
+    near = np.array([-7.6, -0.3, 1.3]), rotation @ Rotation.from_rotvec([0.05, -0.1, 0.1]).as_matrix()
+    found, _ = fit_pose(RACE_CAMERA, points, pixels, *near)
+    assert found == pytest.approx(position, abs=0.08)
 
 
 def test_left_and_right_change_sides_behind_a_gate():

@@ -18,6 +18,7 @@ from lap3d.vision.camera import Camera
 from lap3d.vision.corners import FROM_BEHIND, Corners
 
 GRAVITY = np.array([0.0, 0.0, -9.81])  # m/s²
+SURE_PIXEL = 5.0  # px. A corner that is farther off than this pulls less
 FLOOR_REACH = 1.0  # m. The drone stands on the floor at the start, at a height of about zero
 
 
@@ -92,6 +93,40 @@ def solve_plane(rays: np.ndarray, points: np.ndarray) -> tuple[np.ndarray, np.nd
     plane = np.column_stack([x, y, z])  # plane axes to hall axes
     camera_axes = plane @ turn.T
     return centre - camera_axes @ h[:, 2], camera_axes
+
+
+def fit_pose(
+    camera: Camera, points: np.ndarray, pixels: np.ndarray, position: np.ndarray, rotation: np.ndarray
+) -> tuple[np.ndarray, np.ndarray]:
+    """Return the drone pose where the hall points [n, 3] come closest to their pixels [n, 2], near a first guess."""
+    push = 1e-3
+
+    def cost_of(p: np.ndarray, r: np.ndarray) -> tuple[float, np.ndarray]:
+        error = np.nan_to_num(pixels - camera.see(points, p, r), nan=1e3)
+        size = np.linalg.norm(error, axis=1)
+        return float(np.minimum(size**2, 2 * SURE_PIXEL * size - SURE_PIXEL**2).sum()), error
+
+    cost, error = cost_of(position, rotation)
+    for _ in range(30):
+        a = np.nan_to_num(_slopes(camera, points, position, rotation)[:, :, [0, 1, 2, 6, 7, 8]])
+        weight = SURE_PIXEL / np.maximum(
+            np.linalg.norm(error, axis=1), SURE_PIXEL
+        )  # a wrong corner pulls less
+        normal = np.einsum("nki,n,nkj->ij", a, weight, a)
+        pull = np.einsum("nki,n,nk->i", a, weight, error)
+        step = np.linalg.solve(normal + push * np.diag(np.diag(normal) + 1e-6), pull)
+        trial = position + step[:3], rotation @ Rotation.from_rotvec(step[3:]).as_matrix()
+        new_cost, new_error = cost_of(*trial)
+        if new_cost < cost:
+            small = cost - new_cost < 1e-6 * cost
+            (position, rotation), cost, error, push = trial, new_cost, new_error, push / 5
+            if small:
+                break
+        else:
+            push *= 10
+            if push > 1e6:
+                break
+    return position, rotation
 
 
 def see_gates(camera: Camera, gates: np.ndarray, position: np.ndarray, rotation: np.ndarray) -> np.ndarray:
