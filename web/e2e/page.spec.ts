@@ -44,7 +44,8 @@ test('each camera draws a different picture', async ({ page }) => {
   await open(page)
   await button(page, 'Pause').click()
   const { width, height } = page.viewportSize()!
-  const clip = { x: 0, y: height * 0.25, width, height: height * 0.25 } // only the hall, without the buttons
+  // Only the hall, without the buttons. Chromium without a window returns a black canvas for a clip of the full width.
+  const clip = { x: 0, y: height * 0.25, width: width / 2, height: height * 0.25 }
   const pictures: string[] = []
   for (const name of ['Chase', 'Cockpit', 'Side', 'Track']) {
     await button(page, name).click()
@@ -59,6 +60,7 @@ test('each camera draws a different picture', async ({ page }) => {
         return still && !pictures.includes(now)
       }, { intervals: [1000] })
       .toBe(true)
+    expect(last.length, 'the hall is drawn, not only the labels').toBeGreaterThan(30_000)
     pictures.push(last)
   }
   expect(errors).toEqual([])
