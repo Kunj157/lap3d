@@ -1,7 +1,7 @@
 import { type PointerEvent, useEffect, useMemo, useRef } from 'react'
 import type { Clock } from '../scene/clock'
 import { distanceAt, partDifferences, partDistances, timeDifference } from '../scene/compare'
-import { signedSeconds } from '../scene/format'
+import { centimetres, signedSeconds } from '../scene/format'
 import type { Lap, Line } from '../scene/load'
 import { placeAt } from '../scene/sample'
 
@@ -94,7 +94,7 @@ export function Strip({ lap, rival, camera, rate, clock, onSeek }: Props) {
             className={lap === rival ? undefined : k === worst ? 'worst' : d < -0.0005 ? 'gain' : undefined}
             style={{ width: `${((lap.gateTimes[k + 1] - lap.gateTimes[k]) / lap.time) * 100}%` }}
           >
-            {lap === rival ? `${k + 1}-${((k + 1) % 7) + 1}` : camera ? (d * 100).toFixed(0) : signedSeconds(d, 2).replace(' s', '')}
+            {lap === rival ? `${k + 1}-${((k + 1) % 7) + 1}` : camera ? centimetres(d) : signedSeconds(d, 2).replace(' s', '')}
           </span>
         ))}
       </div>

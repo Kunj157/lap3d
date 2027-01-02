@@ -4,9 +4,11 @@ import numpy as np
 import pytest
 from scipy.spatial.transform import Rotation
 
+from lap3d.laps import Lap
 from lap3d.vision.camera import HEIGHT, RACE_CAMERA, WIDTH, from_vector, to_vector
 from lap3d.vision.corners import Corners, read, read_labels, save
 from lap3d.vision.decode import find_corners, group
+from lap3d.vision.fly import Seen, camera_lines
 from lap3d.vision.pose import (
     GRAVITY,
     Motion,
@@ -124,6 +126,18 @@ def test_the_path_comes_back_from_corners_and_imu():
     assert np.median(turn) < 1.0
     live = np.linalg.norm(path.live.position - p, axis=1)
     assert np.median(error) < np.median(live) < 0.1
+
+
+def test_each_lap_gets_its_own_camera_line():
+    def lap(number: int, start: float, part: float = 0.5) -> Lap:
+        return Lap(None, number, start + part * np.arange(8), 50.0, 20.0)
+
+    real = [lap(1, 2.0), lap(2, 5.5), lap(3, 9.0)]
+    seen = Seen(None, [lap(1, 2.01, 0.501), lap(2, 9.02)], None)  # the camera lost the second lap
+    lines = camera_lines(real, seen)
+    assert [(k, line.number, own.number) for k, line, own in lines] == [(0, 1, 1), (2, 3, 2)]
+    assert lines[0][1].gate_times == pytest.approx(real[0].gate_times)
+    assert lines[0][2].time == pytest.approx(3.507)
 
 
 def test_wrong_corners_do_not_move_the_path():

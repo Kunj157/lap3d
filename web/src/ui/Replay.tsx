@@ -294,13 +294,13 @@ export function Replay({ scene }: { scene: Scene }) {
             ))}
           </div>
           {(fastest || seen) && (
-            <div className="segments" role="group" aria-label="Race against">
+            <div className={seen ? 'segments three' : 'segments'} role="group" aria-label="Race against">
               <button aria-pressed={rival === best} onClick={() => race('best')}>
-                Best lap, {best.time.toFixed(2)} s
+                Best lap<span>, {best.time.toFixed(2)} s</span>
               </button>
               {fastest && (
                 <button aria-pressed={calculated} onClick={() => race('fastest')}>
-                  Calculated, {fastest.time.toFixed(2)} s
+                  Calculated<span>, {fastest.time.toFixed(2)} s</span>
                 </button>
               )}
               {seen && (

@@ -37,7 +37,7 @@ describe('decode', () => {
 
   it('reads the line that nobody flew', () => {
     const [other] = scene.others
-    expect(scene.others).toHaveLength(1)
+    expect(scene.others.map((line) => line.kind)).toEqual(['fastest', 'camera'])
     expect(other.kind).toBe('fastest')
     expect(other.samples).toBe(golden.other.samples)
     expect(other.place[other.samples - 1]).toBeCloseTo(7, 3)
