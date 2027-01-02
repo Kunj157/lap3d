@@ -4,6 +4,8 @@ All important changes are in this file. The format is [Keep a Changelog](https:/
 
 ## [Unreleased]
 
+## [0.1.1] - 2027-01-02
+
 ### Added
 
 - Tests that open the page in Chromium, Firefox and the engine of Safari, on a desktop and a phone size, for each pull request and after each release
