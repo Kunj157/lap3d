@@ -48,6 +48,7 @@ test('a reason leads to its moment', async ({ page }) => {
   // A slow entry is the moment at the gate, so the time stands exactly at the end of the part before it.
   await button(page, /^Gate 5 to 6/).click()
   await button(page, 'Pause').click()
+  await openPanel(page, 'Report') // on a phone it closed to show the part
   await page.locator('li', { has: button(page, /^Gate 5 to 6/) }).getByRole('button', { name: /^Slow entry/ }).click()
   await expect.poll(() => place(page)).toBe(GATE_5)
   expect(errors).toEqual([])

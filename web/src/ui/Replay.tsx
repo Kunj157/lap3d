@@ -36,7 +36,7 @@ export function Replay({ scene }: { scene: Scene }) {
   const bar = useRef<HTMLElement>(null)
   const beside = useRef<HTMLDivElement>(null)
   const about = useRef<HTMLDialogElement>(null)
-  const nav = { laps: useRef<HTMLButtonElement>(null), report: useRef<HTMLButtonElement>(null) }
+  const nav = useRef<Record<'laps' | 'report', HTMLButtonElement | null>>({ laps: null, report: null })
   const [drawn, setDrawn] = useState<Stage | null>(null)
   const [chosen, setChosen] = useState(() => nearestToMedian(scene.laps.map((lap) => lap.time)))
   const [view, setView] = useState<View | 'free'>('chase')
@@ -114,6 +114,7 @@ export function Replay({ scene }: { scene: Scene }) {
       s.dispose()
     }
     // `chosen` and `view` are only the first values here. The stage gets later changes without a new start.
+    // oxlint-disable-next-line react-hooks/exhaustive-deps
   }, [scene, clock, attempt])
 
   const toggle = useCallback(() => {
@@ -130,7 +131,7 @@ export function Replay({ scene }: { scene: Scene }) {
   useEffect(() => {
     const closed = panel === null ? lastPanel.current : null
     lastPanel.current = panel
-    if (closed && document.activeElement === document.body) nav[closed].current?.focus()
+    if (closed && document.activeElement === document.body) nav.current[closed]?.focus()
   }, [panel])
 
   useEffect(() => {
@@ -220,7 +221,7 @@ export function Replay({ scene }: { scene: Scene }) {
         </div>
         <nav>
           <button
-            ref={nav.laps}
+            ref={(element) => void (nav.current.laps = element)}
             className="text-button"
             aria-expanded={panel === 'laps'}
             onClick={() => setPanel((p) => (p === 'laps' ? null : 'laps'))}
@@ -229,7 +230,7 @@ export function Replay({ scene }: { scene: Scene }) {
             Laps
           </button>
           <button
-            ref={nav.report}
+            ref={(element) => void (nav.current.report = element)}
             className="text-button"
             aria-expanded={panel === 'report'}
             onClick={() => setPanel((p) => (p === 'report' ? null : 'report'))}

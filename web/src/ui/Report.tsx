@@ -93,7 +93,7 @@ export function Report({ scene, lap, best, clock, onPart, onMoment, onClose }: P
       <table>
         <thead>
           <tr>
-            <td />
+            <th scope="col">Measure</th>
             <th scope="col">This lap</th>
             {!isBest && <th scope="col">Best lap</th>}
           </tr>

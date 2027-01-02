@@ -127,3 +127,22 @@ def test_the_error_on_unseen_flights_does_not_use_the_flight_itself(crowd):
         ]
     )
     np.testing.assert_allclose(after[rows], before[rows] - 0.5 + way_grows, atol=1e-9)
+
+
+def test_the_fault_is_in_the_report_when_everything_else_varies_too():
+    first = named = total = 0
+    for seed in range(2):
+        random = np.random.default_rng(seed)
+        crowd = [varied(random) for _ in range(42)]
+        faulty = [with_fault(varied(random), kind, part, FAULTS[kind]) for kind, part in cases()]
+        causes, measures = explain_laps([usual(), *crowd, *faulty])
+        for (kind, part), found, m in zip(cases(), causes[43:], measures[43:], strict=True):
+            if m[part].time - measures[0][part].time < LOSS:
+                continue  # the rest of the lap won the time back
+            losses = [c for c in found[part] if c.seconds > 0]
+            hits = [c.kind == kind or (kind == "late" and "The turn starts" in c.text) for c in losses]
+            total += 1
+            first += hits[:1] == [True]
+            named += any(hits)
+    print(f"{named} of {total} faults are in the report, {first} of them come first")
+    assert named / total > 0.85

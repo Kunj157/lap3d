@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react'
+import { useEffect, useState } from 'react'
 import { loadScene, type Scene } from './scene/load'
 import type { Replay as ReplayType } from './ui/Replay'
 
@@ -11,8 +11,7 @@ const loadPage = () => Promise.all([loadScene('./race.scene?format=2'), import('
 export function App() {
   const [page, setPage] = useState<{ scene: Scene; Replay: typeof ReplayType } | null>(null)
   const [error, setError] = useState('')
-  const load = useCallback(() => {
-    setError('')
+  useEffect(() => {
     loadPage().then(
       ([scene, { Replay }]) => setPage({ scene, Replay }),
       (e: Error) => {
@@ -21,7 +20,6 @@ export function App() {
       },
     )
   }, [])
-  useEffect(load, [load])
 
   if (error)
     return (

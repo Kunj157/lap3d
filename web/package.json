@@ -4,7 +4,7 @@
   "type": "module",
   "scripts": {
     "dev": "vite",
-    "check": "tsc --noEmit && vitest run",
+    "check": "tsc --noEmit && oxlint src e2e && vitest run",
     "build": "tsc --noEmit && vite build && node scripts/size.mjs",
     "browser": "playwright test"
   },
@@ -23,6 +23,7 @@
     "@types/react-dom": "^19.3.0",
     "@types/three": "^0.188.0",
     "@vitejs/plugin-react": "^6.4.0",
+    "oxlint": "^1.100.0",
     "typescript": "^7.1.2",
     "vite": "^8.4.6",
     "vitest": "^5.1.2"
