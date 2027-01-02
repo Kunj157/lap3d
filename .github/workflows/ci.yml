@@ -85,7 +85,13 @@ jobs:
       - run: npm ci
       - run: npx playwright install --with-deps ${{ matrix.project == 'phone' && 'webkit' || matrix.project }}
       - run: npm run build
-      - run: npm run browser -- --project=${{ matrix.project }}
+      # Without a window and a graphics card, Firefox has no WebGL. So it gets a virtual screen and the software driver.
+      - if: matrix.project == 'firefox'
+        run: |
+          sudo apt-get install -y --no-install-recommends xvfb libegl1 libgl1-mesa-dri libglx-mesa0
+          xvfb-run -a npm run browser -- --project=firefox --headed
+      - if: matrix.project != 'firefox'
+        run: npm run browser -- --project=${{ matrix.project }}
       - if: failure()
         uses: actions/upload-artifact@v6
         with:
