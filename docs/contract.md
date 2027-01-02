@@ -92,9 +92,10 @@ A part is explained when the lap loses 0.02 s or more against the best lap. The 
 | `throttle` | The average throttle is lower | all |
 
 - **`way` is arithmetic.** Time is way times slowness (s/m), so the lost time has two shares: (W - Wb) x (p + pb) / 2 for the longer way, and (p - pb) x (W + Wb) / 2 for the slower pace. W is the way and p the slowness of the part. Together they are exactly the lost time.
-- **The others share the slower pace.** For each part, least squares with a constant over all laps gives one slope for each measure: how many seconds go together with 1 m/s or with the full throttle. The share of a cause is its slope times the difference to the best lap. A slope counts when it is 2.5 standard errors or more away from zero, in the expected direction. What the slopes do not explain stays open, so the shares are close to the lost time and not equal to it.
+- **The others share the slower pace.** For each part, least squares with a constant over all laps except the best one gives one slope for each measure: how many seconds go together with 1 m/s or with the full throttle. The share of a cause is its slope times the difference to the best lap. A slope counts when it is 2.5 standard errors or more away from zero, in the expected direction. What the slopes do not explain stays open, so the shares are close to the lost time and not equal to it.
 - The shares describe these 43 laps of one pilot. They are not a proof, and another pilot has other slopes. `lap3d.build` prints the test on flights that the model never saw.
 - The report names a cause when it has 0.01 s or more and at least a quarter of the lost time. It names at most two, the largest first. After them comes the largest gain of the same size, with negative `seconds`. If there is no cause, the report says so.
+- The moment of a cause: for `entry` the gate pass, for `turn` the lowest speed, for `way` the place where the lap is farthest away from the best lap at the same place, for `throttle` the place where its throttle is the most behind.
 - If a turn part has a longer way and the turn starts 0.2 m or more later, the sentence says that too. The turn parts come from all laps together.
 
 ## race.scene

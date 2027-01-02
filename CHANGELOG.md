@@ -4,6 +4,8 @@ All important changes are in this file. The format is [Keep a Changelog](https:/
 
 ## [Unreleased]
 
+## [0.2.0] - 2027-01-02
+
 ### Added
 
 - Reasons for the lost time of each part: a longer way, a slow entry, a slower turn or less throttle, each with its share in seconds and a link to its moment in 3D
@@ -13,7 +15,10 @@ All important changes are in this file. The format is [Keep a Changelog](https:/
 
 ### Changed
 
+- A linter checks the page code, also the rules of React
 - The scene file has the number `LAP3D002`, with the sticks, the load and the reasons
+
+## [0.1.1] - 2027-01-02
 
 ### Added
 

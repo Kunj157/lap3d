@@ -42,9 +42,9 @@ At a gate, the time difference on the page comes straight from the gate times. B
 | Flights that the model never saw: the reasons together against the lost time of a part | 19 ms off (median), 49 ms for 90 % of the parts. The median loss of a part is 30 to 111 ms |
 | Made-up laps with one known fault | 29 of 29 faults come first in the report |
 | The same faults in laps where everything else varies too | 48 of 52 faults are in the report, and 41 of them come first |
-| A second program checks 10 random reasons against the raw tables | CHECK |
+| A second program checks 10 random reasons against the raw tables | 8 of 10 were right. One used a wrong word for a gain (corrected), and one share differed by 0.007 s |
 
-`uv run python -m lap3d.build` prints the first test, and `uv run pytest -s tests/test_causes.py` the second and the third.
+The check by the second program is from 2027-01-02. `uv run python -m lap3d.build` prints the first test, and `uv run pytest -s tests/test_causes.py` the second and the third.
 
 ## Try it
 
