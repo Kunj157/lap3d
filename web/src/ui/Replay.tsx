@@ -45,6 +45,8 @@ export function Replay({ scene }: { scene: Scene }) {
   const hasRoom = useSyncExternalStore(watchWidth, () => matchMedia(BESIDE).matches)
   const covers = panel !== null && !hasRoom // the panel lies over the whole page
   const [failed, setFailed] = useState(false)
+  const [lost, setLost] = useState(false)
+  const [attempt, setAttempt] = useState(0) // a new number makes a new stage
   const [reduced] = useState(() => matchMedia('(prefers-reduced-motion: reduce)').matches)
   const [clock] = useState(
     () =>
@@ -75,6 +77,13 @@ export function Replay({ scene }: { scene: Scene }) {
     setDrawn(s)
     if (import.meta.env.DEV) Object.assign(window, { stage: s, clock })
     s.onFreeView = () => setView('free')
+    s.onLost = (gone) => {
+      setLost(gone)
+      if (gone) clock.set({ playing: false })
+      else setAttempt((n) => n + 1)
+    }
+    if (view === 'free') setView('chase')
+    else if (view !== 'chase') s.setView(view)
     const unsubscribe = clock.subscribe((state, kind) => {
       s.setTime(state.time)
       if (kind === 'change') {
@@ -102,8 +111,8 @@ export function Replay({ scene }: { scene: Scene }) {
       watch.disconnect()
       s.dispose()
     }
-    // `chosen` is only the first lap here. setChosen changes it later, without a new stage.
-  }, [scene, clock])
+    // `chosen` and `view` are only the first values here. The stage gets later changes without a new start.
+  }, [scene, clock, attempt])
 
   const toggle = useCallback(() => {
     stage.current?.stopTurn()
@@ -178,6 +187,20 @@ export function Replay({ scene }: { scene: Scene }) {
   return (
     <main className={panel ? 'with-panel' : undefined}>
       <div ref={host} className="stage" inert={covers} />
+      {lost && (
+        <div className="status lost" role="alert">
+          <p>The browser stopped the 3D view to save memory</p>
+          <button
+            className="text-button"
+            onClick={() => {
+              setLost(false)
+              setAttempt((n) => n + 1)
+            }}
+          >
+            Show it again
+          </button>
+        </div>
+      )}
       {drawn && <Tags stage={drawn} scene={scene} lap={lap} best={best} clock={clock} />}
       <header inert={covers}>
         <div>

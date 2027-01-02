@@ -27,7 +27,9 @@ main { position: relative; height: 100dvh; }
 .stage { position: absolute; inset: 0; }
 .stage canvas { display: block; cursor: grab; touch-action: none; }
 .stage canvas:active { cursor: grabbing; }
-.status { display: grid; place-items: center; height: 100dvh; padding: 24px; color: var(--second); text-align: center; }
+.status { display: grid; place-content: center; justify-items: center; gap: 16px; height: 100dvh; padding: 24px; color: var(--second); text-align: center; }
+
+.status.lost { position: absolute; inset: 0; background: var(--deep); }
 
 header::before { content: ''; position: absolute; inset: 0 0 auto; z-index: -1; height: 144px; background: linear-gradient(rgb(13 16 19 / 0.94), rgb(13 16 19 / 0)); }
 header {

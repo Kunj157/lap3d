@@ -1,13 +1,22 @@
 import { useCallback, useEffect, useState } from 'react'
 import { loadScene, type Scene } from './scene/load'
-import { Replay } from './ui/Replay'
+import type { Replay as ReplayType } from './ui/Replay'
+
+/** The 3D code is a file of its own. It loads at the same time as the laps. */
+const loadPage = () => Promise.all([loadScene('./race.scene'), import('./ui/Replay')])
 
 export function App() {
-  const [scene, setScene] = useState<Scene | null>(null)
+  const [page, setPage] = useState<{ scene: Scene; Replay: typeof ReplayType } | null>(null)
   const [error, setError] = useState('')
   const load = useCallback(() => {
     setError('')
-    loadScene('./race.scene').then(setScene, (e: Error) => setError(e.message))
+    loadPage().then(
+      ([scene, { Replay }]) => setPage({ scene, Replay }),
+      (e: Error) => {
+        console.error(e)
+        setError('The laps did not load. Check the connection and try again')
+      },
+    )
   }, [])
   useEffect(load, [load])
 
@@ -15,11 +24,12 @@ export function App() {
     return (
       <div className="status" role="alert">
         <p>{error}</p>
-        <button className="text-button" onClick={load}>
+        {/* A browser remembers a code file that failed, so only a full reload gets it again. */}
+        <button className="text-button" onClick={() => location.reload()}>
           Try again
         </button>
       </div>
     )
-  if (!scene) return <p className="status">Loading the laps</p>
-  return <Replay scene={scene} />
+  if (!page) return <p className="status">Loading the laps</p>
+  return <page.Replay scene={page.scene} />
 }
