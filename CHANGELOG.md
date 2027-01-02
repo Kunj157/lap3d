@@ -4,6 +4,23 @@ All important changes are in this file. The format is [Keep a Changelog](https:/
 
 ## [Unreleased]
 
+## [0.1.1] - 2027-01-02
+
+### Added
+
+- Tests that open the page in Chromium, Firefox and the engine of Safari, on a desktop and a phone size, for each pull request and after each release
+- Picture for links to the page
+
+### Changed
+
+- The 3D code is a file of its own, so that the first part of the page is smaller, and the build stops when the page gets too heavy
+- A release goes live only after all checks
+
+### Fixed
+
+- The page says so when the browser takes the 3D memory away, and brings the lap back
+- An error while the page draws shows a message and not an empty page
+
 ## [0.1.0] - 2027-01-01
 
 ### Added
