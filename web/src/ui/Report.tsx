@@ -6,11 +6,11 @@ import { metres, partName, seconds, signedSeconds } from '../scene/format'
 import type { Cause, Lap, Scene } from '../scene/load'
 
 const LOSS = 0.02 // s. The report explains a part that loses more, as in src/lap3d/causes.py
-const TITLES: Record<Cause['kind'], string> = {
-  way: 'Longer way',
-  entry: 'Slow entry',
-  turn: 'Slower turn',
-  throttle: 'Less throttle',
+const TITLES: Record<Cause['kind'], [lost: string, won: string]> = {
+  way: ['Longer way', 'Shorter way'],
+  entry: ['Slow entry', 'Fast entry'],
+  turn: ['Slower turn', 'Faster turn'],
+  throttle: ['Less throttle', 'More throttle'],
 }
 
 type Props = { scene: Scene; lap: Lap; best: Lap; clock: Clock; onPart: (part: number) => void; onMoment: (time: number) => void; onClose: () => void }
@@ -69,13 +69,15 @@ export function Report({ scene, lap, best, clock, onPart, onMoment, onClose }: P
                 {lap.causes[k].map((cause) => (
                   <li key={cause.kind}>
                     <button className="cause" onClick={() => onMoment(cause.time)}>
-                      <b>{TITLES[cause.kind]}</b>
-                      <em>about {cause.seconds.toFixed(2)} s</em>
+                      <b>{TITLES[cause.kind][cause.seconds > 0 ? 0 : 1]}</b>
+                      <em className={cause.seconds > 0 ? undefined : 'gain'}>
+                        {cause.seconds > 0 ? 'about' : 'won about'} {Math.abs(cause.seconds).toFixed(2)} s
+                      </em>
                       <span>{cause.text}</span>
                     </button>
                   </li>
                 ))}
-                {lap.causes[k].length === 0 && <li className="unclear">No clear cause</li>}
+                {!lap.causes[k].some((cause) => cause.seconds > 0) && <li className="unclear">No clear cause</li>}
               </ul>
             )}
           </li>

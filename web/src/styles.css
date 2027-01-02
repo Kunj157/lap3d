@@ -29,7 +29,7 @@ main { position: relative; height: 100dvh; }
 .stage canvas:active { cursor: grabbing; }
 .status { display: grid; place-content: center; justify-items: center; gap: 16px; height: 100dvh; padding: 24px; color: var(--second); text-align: center; }
 
-.status.lost { position: absolute; inset: 0; background: var(--deep); }
+.status.lost { position: absolute; z-index: 1; inset: 0; background: var(--deep); }
 
 header::before { content: ''; position: absolute; inset: 0 0 auto; z-index: -1; height: 144px; background: linear-gradient(rgb(13 16 19 / 0.94), rgb(13 16 19 / 0)); }
 header {
@@ -192,4 +192,5 @@ header p { margin-top: 4px; color: var(--text); }
   .options { flex-direction: column; align-items: stretch; gap: 8px; }
   .segments button { flex: 1; height: 36px; padding: 0 4px; }
 }
+@media (max-height: 560px) { .sticks { display: none; } }
 @media (max-height: 560px) and (min-width: 761px) { .figures { display: none; } }

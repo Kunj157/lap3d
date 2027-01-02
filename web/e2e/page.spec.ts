@@ -1,5 +1,6 @@
 import { expect, test, type Page } from '@playwright/test'
 
+const GATE_5 = 2.81 // s, the time of the lap that opens first, flight 13p lap 8, at gate 5
 const errors: string[] = []
 
 test.beforeEach(async ({ page }) => {
@@ -44,10 +45,11 @@ test('a reason leads to its moment', async ({ page }) => {
   await open(page)
   await button(page, 'Pause').click()
   await openPanel(page, 'Report')
-  const reason = page.locator('.cause', { hasText: 'in the best lap' }).nth(1)
-  await reason.click()
-  await expect.poll(() => place(page)).toBeGreaterThan(0.5)
-  await expect(button(page, 'Play')).toBeVisible()
+  // A slow entry is the moment at the gate, so the time stands exactly at the end of the part before it.
+  await button(page, /^Gate 5 to 6/).click()
+  await button(page, 'Pause').click()
+  await page.locator('li', { has: button(page, /^Gate 5 to 6/) }).getByRole('button', { name: /^Slow entry/ }).click()
+  await expect.poll(() => place(page)).toBe(GATE_5)
   expect(errors).toEqual([])
 })
 
@@ -86,6 +88,8 @@ test('comes back after the browser took the 3D memory', async ({ page }) => {
   await expect(page.getByRole('alert')).toContainText('The browser stopped the 3D view')
   await button(page, 'Show it again').click()
   await expect(page.getByRole('alert')).toHaveCount(0)
+  const gone = () => page.evaluate(() => document.querySelector('canvas')!.getContext('webgl2')!.isContextLost())
+  expect(await gone()).toBe(false)
   await expect(page.locator('canvas')).toHaveCount(1)
   const before = await place(page)
   await button(page, 'Play').click()
@@ -93,10 +97,10 @@ test('comes back after the browser took the 3D memory', async ({ page }) => {
 })
 
 test('says so when the laps do not load', async ({ page }) => {
-  await page.route('**/race.scene', (route) => route.abort())
+  await page.route('**/race.scene*', (route) => route.abort())
   await page.goto('./')
   await expect(page.getByRole('alert')).toContainText('The laps did not load')
-  await page.unroute('**/race.scene')
+  await page.unroute('**/race.scene*')
   await button(page, 'Try again').click()
   await expect(page.locator('canvas')).toBeVisible()
 })

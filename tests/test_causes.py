@@ -77,6 +77,28 @@ def test_a_measure_that_has_nothing_to_do_with_the_time_gets_no_slope(crowd):
     assert sum("entry" in slopes for slopes in find_slopes(mixed, 0)) <= 1
 
 
+def test_a_special_best_lap_does_not_make_a_cause(crowd):
+    """The best lap has far more throttle than all others, but among the others it changes nothing."""
+    _, measures = explain_laps([usual(), *crowd])
+    random = np.random.default_rng(1)
+    mixed = [
+        [replace(m, throttle=0.9 if k == 0 else random.uniform(0.4, 0.6)) for m in lap]
+        for k, lap in enumerate(measures)
+    ]
+    # The best lap is also faster than the crowd for a reason that no measure shows.
+    mixed[0] = [replace(m, time=m.time - 0.1) for m in mixed[0]]
+    assert sum("throttle" in slopes for slopes in find_slopes(mixed, 0)) <= 1
+
+
+def test_a_gain_comes_after_the_causes(crowd):
+    style = with_fault(usual(), "turn", 1, 2.0)
+    style = with_fault(style, "throttle", 1, -0.1)  # more throttle than usual
+    causes, measures = explain_laps([usual(), *crowd, style])
+    found = causes[-1][1]
+    assert measures[-1][1].time > measures[0][1].time + LOSS
+    assert [(c.kind, c.seconds > 0) for c in found] == [("turn", True), ("throttle", False)]
+
+
 def test_the_way_and_the_pace_together_are_the_lost_time(crowd):
     _, measures = explain_laps([usual(), crowd[0]])
     for m, b in zip(measures[1], measures[0], strict=True):

@@ -16,7 +16,7 @@ export type Cause = {
   text: string
   /** Seconds from the start of the lap: the moment to look at */
   time: number
-  /** Its share of the lost time */
+  /** Its share of the lost time. Negative: the lap won time here */
   seconds: number
 }
 
@@ -47,7 +47,7 @@ export type LapHead = {
   /** m/s */
   topSpeed: number
   pilot: Pilot
-  /** For each of the 7 parts, the largest first. Empty: no clear cause, or no lost time */
+  /** For each of the 7 parts, the largest first, and then the largest gain. Empty: no clear cause, or no lost time */
   causes: Cause[][]
   samples: number
 }

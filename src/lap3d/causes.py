@@ -27,7 +27,7 @@ class Cause:
     kind: str  # way, entry, turn or throttle
     text: str
     time: float  # s from the start of the lap, the moment to look at
-    seconds: float  # s of the lost time
+    seconds: float  # s of the lost time. Negative: the lap won time here
 
 
 def way_share(part: PartMeasures, best: PartMeasures) -> float:
@@ -35,30 +35,42 @@ def way_share(part: PartMeasures, best: PartMeasures) -> float:
     return (part.way - best.way) * (part.time / part.way + best.time / best.way) / 2
 
 
+def turn_parts(measures: list[list[PartMeasures]]) -> list[bool]:
+    return [
+        bool(np.median([lap[part].largest_angle for lap in measures]) > TURN_PART_ANGLE)
+        for part in range(PARTS)
+    ]
+
+
 def find_slopes(measures: list[list[PartMeasures]], best: int) -> list[dict[str, float]]:
     """Return for each part how many seconds one unit of each measure takes, over all laps together.
 
-    Least squares on the differences to the best lap. The target is the lost time without the share of the
-    way. A measure that is not sure, or that points the wrong way, leaves the model, the weakest one first.
+    Least squares with a constant. The target is the lost time without the share of the way. The constant
+    takes what the best lap does better than all others in a way that no measure shows. Without it, a measure
+    where the best lap is special would look like a cause, also when it has nothing to do with the time. A
+    measure that is not sure, or that points the wrong way, leaves the model, the weakest one first.
     """
     slopes = []
-    for part in range(PARTS):
-        column = [lap[part] for lap in measures]
-        b = column[best]
-        others = [m for k, m in enumerate(column) if k != best]
+    for part, is_turn in enumerate(turn_parts(measures)):
+        b = measures[best][part]
+        others = [lap[part] for k, lap in enumerate(measures) if k != best]
         pace = np.array([m.time - b.time - way_share(m, b) for m in others])
-        is_turn = np.median([m.largest_angle for m in column]) > TURN_PART_ANGLE
-        kinds = [kind for kind in MEASURES if kind != "turn" or is_turn]
+        pace -= pace.mean()
+        table = {
+            kind: np.array([_difference(m, b, kind) for m in others])
+            for kind in MEASURES
+            if kind != "turn" or is_turn
+        }
+        kinds = [kind for kind, values in table.items() if np.ptp(values) > 0]
         kept: dict[str, float] = {}
-        while kinds:
-            x = np.array([[_difference(m, b, kind) for kind in kinds] for m in others])
-            if len(x) <= len(kinds) or np.linalg.matrix_rank(x) < len(kinds):
-                break
-            slope, *_ = np.linalg.lstsq(x, pace, rcond=None)
-            variance = ((pace - x @ slope) ** 2).sum() / (len(x) - len(kinds))
-            error = np.sqrt(np.maximum(variance, 1e-18) * np.diag(np.linalg.inv(x.T @ x)))
-            weakest = int(np.argmax(slope / error))  # a good slope is far below zero
-            if slope[weakest] / error[weakest] <= -SURE:
+        while kinds and len(others) > len(kinds) + 1:
+            x = np.column_stack([table[kind] - table[kind].mean() for kind in kinds])
+            inverse = np.linalg.pinv(x.T @ x)
+            slope = inverse @ x.T @ pace
+            variance = ((pace - x @ slope) ** 2).sum() / (len(x) - len(kinds) - 1)
+            sureness = slope / np.sqrt(np.maximum(variance * np.diag(inverse), 1e-24))
+            weakest = int(np.argmax(sureness))  # a good slope is far below zero
+            if sureness[weakest] <= -SURE:
                 kept = dict(zip(kinds, map(float, slope), strict=True))
                 break
             kinds.pop(weakest)
@@ -93,17 +105,17 @@ def unseen_errors(measures: list[list[PartMeasures]], flights: list[str], best: 
 def explain(
     laps: list[Lap], samples: list[Samples], measures: list[list[PartMeasures]], best: int, rate: float
 ) -> list[list[list[Cause]]]:
-    """Return the causes for each lap and each part, the largest first."""
-    slopes = find_slopes(measures, best)
+    """Return the causes for each lap and each part, the largest first, and after them the largest gain."""
+    slopes, turns = find_slopes(measures, best), turn_parts(measures)
     reference = (laps[best], samples[best], measures[best])
     return [
-        [_explain_part(own, reference, part, slopes[part], rate) for part in range(PARTS)]
+        [_explain_part(own, reference, part, turns[part], slopes[part], rate) for part in range(PARTS)]
         for own in zip(laps, samples, measures, strict=True)
     ]
 
 
 def _explain_part(
-    own: tuple, reference: tuple, part: int, slopes: dict[str, float], rate: float
+    own: tuple, reference: tuple, part: int, is_turn: bool, slopes: dict[str, float], rate: float
 ) -> list[Cause]:
     lap, samples, m = own[0], own[1], own[2][part]
     best_lap, best_samples, b = reference[0], reference[1], reference[2][part]
@@ -111,10 +123,12 @@ def _explain_part(
     if lost < LOSS:
         return []
     seconds = shares(m, b, slopes)
-    named = sorted(
-        (kind for kind, s in seconds.items() if s >= max(SMALLEST, SHARE * lost)),
-        key=lambda kind: -seconds[kind],
-    )[:AT_MOST]
+    enough = max(SMALLEST, SHARE * lost)
+    order = sorted(seconds, key=lambda kind: -seconds[kind])
+    named = [kind for kind in order if seconds[kind] >= enough][:AT_MOST]
+    # Without the largest gain, a cause could look larger than the whole loss.
+    if seconds[order[-1]] <= -enough:
+        named.append(order[-1])
     if not named:
         return []
     gate = part + 1
@@ -124,7 +138,7 @@ def _explain_part(
         "turn": f"Down to {m.lowest_speed:.1f} m/s, {b.lowest_speed:.1f} m/s in the best lap",
         "throttle": f"{100 * m.throttle:.0f} % throttle on average, {100 * b.throttle:.0f} % in the best lap",
     }
-    if "turn" in slopes and m.turn_way - b.turn_way >= LATER:
+    if is_turn and m.turn_way - b.turn_way >= LATER:
         texts["way"] += f". The turn starts {m.turn_way:.1f} m after gate {gate}, not {b.turn_way:.1f} m"
     places = np.linspace(part, part + 1, PLACES)
     at = time_at_place(samples, lap, places, rate)

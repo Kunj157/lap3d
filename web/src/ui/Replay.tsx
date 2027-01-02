@@ -110,6 +110,7 @@ export function Replay({ scene }: { scene: Scene }) {
       unsubscribe()
       cancelAnimationFrame(id)
       watch.disconnect()
+      s.stopTurn()
       s.dispose()
     }
     // `chosen` and `view` are only the first values here. The stage gets later changes without a new start.
@@ -186,7 +187,9 @@ export function Replay({ scene }: { scene: Scene }) {
   if (failed)
     return (
       <p className="status" role="alert">
-        This page needs WebGL 2 to draw the laps, and this browser does not have it
+        {attempt > 0
+          ? 'The 3D view did not come back. Load the page again, or close other tabs first'
+          : 'This page needs WebGL 2 to draw the laps, and this browser does not have it'}
       </p>
     )
   return (
@@ -194,7 +197,7 @@ export function Replay({ scene }: { scene: Scene }) {
       <div ref={host} className="stage" inert={covers} />
       {lost && (
         <div className="status lost" role="alert">
-          <p>The browser stopped the 3D view to save memory</p>
+          <p>The browser stopped the 3D view</p>
           <button
             className="text-button"
             onClick={() => {
@@ -206,7 +209,7 @@ export function Replay({ scene }: { scene: Scene }) {
           </button>
         </div>
       )}
-      {drawn && <Tags stage={drawn} scene={scene} lap={lap} best={best} clock={clock} />}
+      {drawn && !lost && <Tags stage={drawn} scene={scene} lap={lap} best={best} clock={clock} />}
       <header inert={covers}>
         <div>
           <h1>lap3d</h1>

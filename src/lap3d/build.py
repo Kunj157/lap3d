@@ -108,8 +108,8 @@ def cause_numbers(
 ) -> str:
     """Return how many parts have a cause, and how well the causes explain flights that the model never saw."""
     lost = np.array([[m.time - b.time for m, b in zip(lap, measures[best], strict=True)] for lap in measures])
-    named = np.array([[bool(part) for part in lap] for lap in causes])
-    kinds = Counter(c.kind for lap in causes for part in lap for c in part)
+    named = np.array([[any(c.seconds > 0 for c in part) for part in lap] for lap in causes])
+    kinds = Counter(c.kind for lap in causes for part in lap for c in part if c.seconds > 0)
     errors = unseen_errors(measures, [lap.flight.name for lap in laps], best)
     others = np.arange(len(laps)) != best
     lines = [

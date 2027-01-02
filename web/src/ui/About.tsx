@@ -27,7 +27,7 @@ export function About({ dialog }: { dialog: RefObject<HTMLDialogElement | null> 
         <h3>Where the reasons come from</h3>
         <p>
           A longer way costs time that the page can calculate. The rest is a slower pace. A model of all 43 laps shares it between the speed at the
-          gate, the lowest speed in the turn and the throttle. On a flight that the model never saw, it misses the lost time of a part by 14 ms
+          gate, the lowest speed in the turn and the throttle. On a flight that the model never saw, it misses the lost time of a part by 19 ms
           (median). It describes the laps of one pilot and proves nothing about other pilots.
         </p>
         <h3>How the numbers work</h3>
