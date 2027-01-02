@@ -4,7 +4,7 @@ import type { Lap } from '../scene/load'
 import { between } from '../scene/sample'
 import { stickSpot } from './stickSpot'
 
-type Props = { lap: Lap; best: Lap; rate: number; clock: Clock }
+type Props = { lap: Lap; best: Lap | null; rate: number; clock: Clock }
 
 const TRAIL = 0.25 // s
 const TRAIL_STEPS = 12
@@ -17,7 +17,7 @@ export function Sticks({ lap, best, rate, clock }: Props) {
     const boxes = [...root.current!.querySelectorAll('svg')].map((svg, k) => ({
       side: k === 0 ? ('left' as const) : ('right' as const),
       trail: svg.querySelector('polyline')!,
-      other: svg.querySelector('.stick-best'), // null: the chosen lap is the best lap
+      other: svg.querySelector('.stick-best'), // null: nothing to compare with
       dot: svg.querySelector('.stick-dot')!,
     }))
     const show = () => {
@@ -32,7 +32,7 @@ export function Sticks({ lap, best, rate, clock }: Props) {
           circle.setAttribute('cy', y)
         }
         put(dot, stickSpot(lap, time, rate, side))
-        if (other) put(other, stickSpot(best, time, rate, side))
+        if (other && best) put(other, stickSpot(best, time, rate, side))
       }
       const { a, b, w } = between(lap, time, rate)
       load.current!.textContent = `${(lap.load[a] * (1 - w) + lap.load[b] * w).toFixed(1)} g`
@@ -47,7 +47,7 @@ export function Sticks({ lap, best, rate, clock }: Props) {
           <svg viewBox="-50 -50 100 100">
             <path d="M-50,0H50M0,-50V50" />
             <polyline />
-            {lap !== best && <circle className="stick-best" r="5" />}
+            {best && <circle className="stick-best" r="5" />}
             <circle className="stick-dot" r="7" />
           </svg>
           <figcaption>{name}</figcaption>

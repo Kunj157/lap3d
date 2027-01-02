@@ -32,12 +32,7 @@ export type Pilot = {
   stickTravel: number
 }
 
-export type LapHead = {
-  flight: string
-  /** From 1 in each flight */
-  number: number
-  /** Seconds in the flight */
-  start: number
+export type LineHead = {
   /** Lap time in seconds */
   time: number
   /** Seconds from the start of the lap: 8 gate passes, from 0 to the lap time */
@@ -46,17 +41,29 @@ export type LapHead = {
   length: number
   /** m/s */
   topSpeed: number
+  samples: number
+}
+
+export type LapHead = LineHead & {
+  flight: string
+  /** From 1 in each flight */
+  number: number
+  /** Seconds in the flight */
+  start: number
   pilot: Pilot
   /** For each of the 7 parts, the largest first, and then the largest gain. Empty: no clear cause, or no lost time */
   causes: Cause[][]
-  samples: number
 }
+
+/** A lap that nobody flew like this. fastest: calculated, with this thrust limit in g */
+export type OtherHead = LineHead & { kind: 'fastest'; load: number }
 
 export type Header = {
   /** Samples per second */
   rate: number
   gates: Gate[]
   laps: LapHead[]
+  others: OtherHead[]
   /** Index of the best lap */
   best: number
   /** The smallest time of each part, and the index of the lap that flew it */
@@ -64,8 +71,8 @@ export type Header = {
   madeUp: boolean
 }
 
-/** One lap. Sample k is k / rate seconds after the start of the lap. */
-export type Lap = LapHead & {
+/** One way around the track. Sample k is k / rate seconds after the start of the lap. */
+export type Line = LineHead & {
   /** Metres, hall axes, z up: x, y, z of each sample */
   position: Float32Array
   /** Unit quaternion, body to hall: w, x, y, z of each sample. three.js wants x, y, z, w */
@@ -74,15 +81,21 @@ export type Lap = LapHead & {
   speed: Float32Array
   /** Where the lap is on the track: 0 at the start gate, 7 at the end. It never goes back */
   place: Float32Array
+}
+
+export type Lap = LapHead &
+  Line & {
   /** roll, pitch, yaw from -1 to 1 and throttle from 0 to 1, of each sample */
   sticks: Float32Array
   /** g */
   load: Float32Array
 }
 
-export type Scene = Omit<Header, 'laps'> & { laps: Lap[] }
+export type Other = OtherHead & Line
 
-const MAGIC = 'LAP3D002'
+export type Scene = Omit<Header, 'laps' | 'others'> & { laps: Lap[]; others: Other[] }
+
+const MAGIC = 'LAP3D003'
 const POSITION_STEP = 0.001
 const ROTATION_STEP = 1 / 32767
 const SPEED_STEP = 0.001
@@ -96,36 +109,31 @@ export function decode(raw: ArrayBuffer): Scene {
     throw new Error('This is not a lap3d scene file')
   const headLength = new DataView(raw).getUint32(8, true)
   const header = JSON.parse(text.decode(new Uint8Array(raw, 12, headLength))) as Header
-  const total = header.laps.reduce((sum, lap) => sum + lap.samples, 0)
-
   let at = 12 + headLength
-  const column = (type: typeof Int16Array | typeof Uint16Array, width: number, step: number) => {
+  /** One array of all these lines, cut into one piece for each line. */
+  const column = (heads: LineHead[], type: typeof Int16Array | typeof Uint16Array, width: number, step: number) => {
+    const total = heads.reduce((sum, { samples }) => sum + samples, 0)
     const values = Float32Array.from(new type(raw, at, total * width), (v) => v * step)
     at += total * width * 2
-    return values
+    let first = 0
+    return heads.map(({ samples }) => values.subarray(first * width, (first += samples) * width))
   }
-  const position = column(Int16Array, 3, POSITION_STEP)
-  const rotation = column(Int16Array, 4, ROTATION_STEP)
-  const speed = column(Uint16Array, 1, SPEED_STEP)
-  const place = column(Uint16Array, 1, PLACE_STEP)
-  const sticks = column(Int16Array, 4, STICK_STEP)
-  const load = column(Uint16Array, 1, LOAD_STEP)
-
-  let first = 0
-  const laps = header.laps.map((lap) => {
-    const a = first
-    const b = (first += lap.samples)
-    return {
-      ...lap,
-      position: position.subarray(a * 3, b * 3),
-      rotation: rotation.subarray(a * 4, b * 4),
-      speed: speed.subarray(a, b),
-      place: place.subarray(a, b),
-      sticks: sticks.subarray(a * 4, b * 4),
-      load: load.subarray(a, b),
-    }
-  })
-  return { ...header, laps }
+  const lines = (heads: LineHead[]) => {
+    const position = column(heads, Int16Array, 3, POSITION_STEP)
+    const rotation = column(heads, Int16Array, 4, ROTATION_STEP)
+    const speed = column(heads, Uint16Array, 1, SPEED_STEP)
+    const place = column(heads, Uint16Array, 1, PLACE_STEP)
+    return heads.map((_, k) => ({ position: position[k], rotation: rotation[k], speed: speed[k], place: place[k] }))
+  }
+  const ways = lines(header.laps)
+  const sticks = column(header.laps, Int16Array, 4, STICK_STEP)
+  const load = column(header.laps, Uint16Array, 1, LOAD_STEP)
+  const others = lines(header.others)
+  return {
+    ...header,
+    laps: header.laps.map((head, k) => ({ ...head, ...ways[k], sticks: sticks[k], load: load[k] })),
+    others: header.others.map((head, k) => ({ ...head, ...others[k] })),
+  }
 }
 
 export async function unzip(data: ArrayBuffer): Promise<ArrayBuffer> {

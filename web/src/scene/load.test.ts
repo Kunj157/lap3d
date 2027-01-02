@@ -35,6 +35,15 @@ describe('decode', () => {
     }
   })
 
+  it('reads the line that nobody flew', () => {
+    const [other] = scene.others
+    expect(scene.others).toHaveLength(1)
+    expect(other.kind).toBe('fastest')
+    expect(other.samples).toBe(golden.other.samples)
+    expect(other.place[other.samples - 1]).toBeCloseTo(7, 3)
+    golden.other.last.forEach((v, i) => expect(other.position[(other.samples - 1) * 3 + i]).toBeCloseTo(v, 3))
+  })
+
   it('refuses another file', () => {
     expect(() => decode(new ArrayBuffer(64))).toThrow('not a lap3d scene')
     expect(() => decode(new ArrayBuffer(3))).toThrow('not a lap3d scene')

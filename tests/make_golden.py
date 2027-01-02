@@ -5,6 +5,7 @@ The gates are close to the real ones. The two laps are made up.
 """
 
 import json
+from dataclasses import replace
 from pathlib import Path
 
 import numpy as np
@@ -51,9 +52,9 @@ def gate(k):
     }
 
 
-def made_up_lap(k):
+def made_up_lap(k, shift=0.0):
     gate_times = np.r_[0, np.cumsum(PART_TIMES[k])]
-    points = (CENTRES + SHIFTS[k])[[*range(7), 0]]
+    points = (CENTRES + SHIFTS[k] + [0, shift, 0])[[*range(7), 0]]
     tangents = np.c_[FORWARD, np.zeros((7, 2))][[*range(7), 0]] * 14.0
     way = CubicHermiteSpline(np.arange(8), points, tangents)
     n = int(np.ceil(gate_times[-1] * RATE)) + 1
@@ -91,6 +92,13 @@ def made_up_lap(k):
 
 def golden_scene():
     headers, laps = zip(*(made_up_lap(k) for k in range(2)), strict=True)
+    # A third lap, as a line that nobody flew.
+    head, line = made_up_lap(0, shift=0.15)
+    other = {key: head[key] for key in ("time", "gateTimes", "length", "topSpeed")} | {
+        "kind": "fastest",
+        "load": 4.5,
+    }
+    line = replace(line, sticks=np.empty(0), load=np.empty(0))
     best_parts = [
         {"time": float(PART_TIMES[:, p].min()), "lap": int(PART_TIMES[:, p].argmin())} for p in range(7)
     ]
@@ -99,15 +107,16 @@ def golden_scene():
         "gates": [gate(k) for k in range(7)],
         "laps": list(headers),
         "best": 0,
+        "others": [other],
         "bestParts": best_parts,
         "madeUp": True,
     }
-    return header, list(laps)
+    return header, list(laps), [line]
 
 
 def main():
     write_scene(GOLDEN, *golden_scene())
-    header, laps = read_scene(GOLDEN)
+    header, laps, others = read_scene(GOLDEN)
     # A few values as text, so that the other language does not only test itself.
     picks = [
         {
@@ -123,7 +132,8 @@ def main():
         for i, lap in enumerate(laps)
         for k in (0, 123, len(lap.place) - 1)
     ]
-    text = {"laps": [h["samples"] for h in header["laps"]], "picks": picks}
+    other = {"samples": len(others[0].place), "last": others[0].position[-1].round(3).tolist()}
+    text = {"laps": [h["samples"] for h in header["laps"]], "picks": picks, "other": other}
     GOLDEN.with_suffix(".json").write_text(json.dumps(text, indent=2) + "\n")
 
 

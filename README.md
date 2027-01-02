@@ -16,7 +16,8 @@ The page has 43 laps from 6 flights of a human pilot, recorded with motion captu
 4. **Comparison:** each point of a lap is matched with the point of the best lap at the same place on the track. The difference of the two times is the curve on the page.
 5. **Pilot:** the recorded sticks and the IMU give the throttle, the stick movement and the load.
 6. **Reasons:** a longer way costs time that is simple to calculate. A model of all laps shares the rest between the speed at the gate, the lowest speed in the turn and the throttle.
-7. **Page:** a web page draws the hall, the drones and the report from one file of 0.6 MB.
+7. **Calculated lap:** a model with the limits from the flights looks for the fastest line through all gates.
+8. **Page:** a web page draws the hall, the drones and the report from one file of 0.6 MB.
 
 ## Results
 
@@ -26,6 +27,7 @@ The page has 43 laps from 6 flights of a human pilot, recorded with motion captu
 | Median lap | 4.679 s, 51 m |
 | Top speed | 21.0 m/s |
 | Best time of each part, added together | 3.885 s. Nobody flew this lap |
+| Calculated fastest lap with the effort of the best lap | 3.90 s, an estimate |
 
 `uv run python -m lap3d.build --numbers` prints these numbers.
 
@@ -46,12 +48,26 @@ At a gate, the time difference on the page comes straight from the gate times. B
 
 The check by the second program is from 2027-01-02. `uv run python -m lap3d.build` prints the first test, and `uv run pytest -s tests/test_causes.py` the second and the third.
 
+### How good is the calculated lap?
+
+A model looks for the fastest line through all gates. Its thrust limit is the effort of the best lap, 4.1 g, measured with the accelerometer. The limits for the turns and the drag come from the flights too. No number is fitted to a lap time.
+
+| Test | Result |
+| --- | --- |
+| The model on the real lines of 37 laps (without the first lap of each flight), 15 cm of play | +0.5 % off the real time (median), 2.8 % for 90 % of the laps, 3.8 % at most. 34 of 37 laps are within 3 % |
+| The search starts from four other real laps | 3.898 s each time |
+| Gate distance 20 or 40 cm in place of 30 cm | 3.81 or 3.99 s |
+| Drag a third smaller or larger | 3.87 or 3.93 s |
+| A third more steps | 3.92 s |
+
+The model knows the track by heart, makes no mistake and does not need to see the next gate. So read 3.90 s as about 3.8 to 4.0 s, and not as a time that the pilot must reach. `uv run --extra fastest python -m lap3d.fastest --check` prints the lap and the first test in about 2 minutes. [docs/contract.md](docs/contract.md) has all assumptions.
+
 ## Try it
 
 You need [uv](https://docs.astral.sh/uv/) and [Node.js](https://nodejs.org) 22.
 
 ```bash
-uv run python -m lap3d.build     # load the tables (90 MB) and write web/public/race.scene
+uv run --extra fastest python -m lap3d.build     # load the tables (90 MB) and write web/public/race.scene
 cd web
 npm ci
 npm run dev
@@ -71,8 +87,8 @@ npm run dev
 | --- | --- |
 | 0.1 (done) | All laps in 3D, and the time lost from gate to gate |
 | 0.2 (done) | Why a lap loses time: the line, the speed, the sticks |
-| 0.3 | The gates and the position of the drone from its camera |
-| 0.4 | The fastest lap that this drone can fly on this track |
+| 0.3 (done) | The fastest lap that the same effort allows on this track |
+| 0.4 | The gates and the position of the drone from its camera |
 | 1.0.0 | The full way from a flight to the report, with a file format that stays |
 
 ## Checks
