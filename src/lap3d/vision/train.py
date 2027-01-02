@@ -31,8 +31,10 @@ SWAP = [1, 0, 3, 2]  # the corners of a mirrored gate
 class Pictures(Dataset):
     """Pictures of some flights with their corners. `corners` is None when there are no labels."""
 
-    def __init__(self, flights, data: Path, every: int = 1, labels: bool = True, mirror: bool = False):
-        self.rows, self.mirror = [], mirror
+    def __init__(
+        self, flights, data: Path, every: int = 1, labels: bool = True, mirror: bool = False, shrink: int = 1
+    ):
+        self.rows, self.mirror, self.shrink = [], mirror, shrink
         for flight in flights:
             files = find_pictures(fetch_archive(flight, PICTURES, data))
             folder = fetch_archive(flight, LABELS, data) if labels else None
@@ -45,7 +47,10 @@ class Pictures(Dataset):
 
     def __getitem__(self, k: int):
         path, label = self.rows[k]
-        picture = np.asarray(Image.open(path).convert("RGB"))
+        image = Image.open(path).convert("RGB")
+        if self.shrink > 1:
+            image = image.reduce(self.shrink)
+        picture = np.asarray(image)
         h, w = picture.shape[:2]
         gates = _read_gates(label) if label else np.zeros((0, 14))
         if self.mirror and torch.rand(1).item() < 0.5:
@@ -121,8 +126,8 @@ def change_light(x: torch.Tensor) -> torch.Tensor:
 def fit(args) -> None:
     torch.manual_seed(0)
     device = "cuda" if torch.cuda.is_available() else "cpu"
-    data = Pictures(args.train, args.data, every=args.every, mirror=True)
-    check = Pictures([args.check], args.data, every=args.every * 5)
+    data = Pictures(args.train, args.data, every=args.every, mirror=True, shrink=args.shrink)
+    check = Pictures([args.check], args.data, every=args.every * 5, shrink=args.shrink)
     loader = DataLoader(
         data, args.batch, shuffle=True, num_workers=args.workers, drop_last=True, pin_memory=device == "cuda",
         persistent_workers=args.workers > 0,
@@ -219,13 +224,13 @@ def find(args) -> None:
     model = CornerModel().to(device)
     model.load_state_dict(torch.load(args.out / "corners.pt", map_location=device, weights_only=True))
     for flight in args.flights:
-        pictures = Pictures([flight], args.data, every=args.every, labels=False)
+        pictures = Pictures([flight], args.data, every=args.every, labels=False, shrink=args.shrink)
         times = [int(path.stem.split("_")[1]) * 1e-6 for path, _ in pictures.rows]
         index, pixels, seen, score = [], [], [], []
         for k, maps in maps_of(model, pictures, device, args):
             p, s, c = group(find_corners(maps))
             index += [k] * len(p)
-            pixels.append(p)
+            pixels.append(p * args.shrink)
             seen.append(s)
             score.append(c)
         corners = Corners(
@@ -253,6 +258,9 @@ def main(argv: list[str]) -> int:
     parser.add_argument("--batch", type=int, default=16)
     parser.add_argument("--rate", type=float, default=1e-3)
     parser.add_argument("--every", type=int, default=1, help="use only each n-th picture")
+    parser.add_argument(
+        "--shrink", type=int, default=1, help="make the pictures smaller, for a run without a GPU"
+    )
     parser.add_argument("--workers", type=int, default=4)
     parser.add_argument("--scratch", action="store_true", help="start without the ImageNet weights")
     args = parser.parse_args(argv)
