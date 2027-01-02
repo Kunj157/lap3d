@@ -15,7 +15,7 @@ export function About({ dialog }: { dialog: RefObject<HTMLDialogElement | null> 
         </p>
         <h3>What you see</h3>
         <ul>
-          <li>The yellow drone flies the lap that you picked. The pale drone flies the best lap, or the calculated lap if you choose it. Both start at gate 1 at the same moment. The pale drone waits there when its lap ends.</li>
+          <li>The yellow drone flies the lap that you picked. The pale drone flies the best lap, the calculated lap, or the line from the camera if the lap has one. Both start at gate 1 at the same moment. The pale drone waits there when its lap ends.</li>
           <li>The ribbon is the way of the lap. It tilts with the drone, and its colour is the speed.</li>
           <li>The curve below the numbers is the time lost against the pale drone. Where it rises, the lap loses time.</li>
         </ul>
@@ -36,6 +36,13 @@ export function About({ dialog }: { dialog: RefObject<HTMLDialogElement | null> 
           lap (the root mean square of its thrust). The model may turn as fast as the drone did, and it stays 30 cm away from the gate frames. On the real lines of 37 laps, the model needs the real time with a
           median error of 0.5 %, and at most 3.8 %. It is an estimate: the model knows the track by heart, flies without mistakes and does not need to
           see the next gate.
+        </p>
+        <h3>The line from the camera</h3>
+        <p>
+          The laps of flight 16p have a second line. It comes only from the camera on the drone and its motion sensor. A small model finds the corners
+          of the gates in each picture. Their known places in the hall then tell where the drone is. The model never saw the pictures of this flight
+          before. The line is 4.7 cm away from the measured one (median), and 12 cm at most. With the camera line, the curve below the numbers is the distance to the measured line, and the report uses only the camera and the
+          recorder.
         </p>
         <h3>How the numbers work</h3>
         <p>

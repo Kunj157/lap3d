@@ -1,6 +1,6 @@
 import { readFile } from 'node:fs/promises'
 import { beforeAll, describe, expect, it } from 'vitest'
-import { nearestToMedian, partDifferences, partTimes, sumOfBestParts, timeAtPlace, timeDifference } from './compare'
+import { distanceAt, nearestToMedian, partDifferences, partDistances, partTimes, sumOfBestParts, timeAtPlace, timeDifference } from './compare'
 import { decode, unzip, type Lap, type Scene } from './load'
 import { between, placeAt } from './sample'
 
@@ -165,5 +165,15 @@ describe('nearestToMedian', () => {
   it('picks the lap closest to the median time', () => {
     expect(nearestToMedian([4.1, 4.5, 5.0])).toBe(1)
     expect(nearestToMedian([4.1, 4.3, 5.0, 4.4, 4.9])).toBe(3)
+  })
+})
+
+describe('distanceAt', () => {
+  it('finds the 5 cm between the second lap and its camera line, at each time and in each part', () => {
+    const camera = golden.others.find((line) => line.kind === 'camera')!
+    for (const time of [0, 1.234, golden.laps[1].time]) {
+      expect(distanceAt(golden.laps[1], camera, time, golden.rate)).toBeCloseTo(0.05, 3)
+    }
+    for (const part of partDistances(golden.laps[1], camera, golden.rate)) expect(part).toBeCloseTo(0.05, 3)
   })
 })

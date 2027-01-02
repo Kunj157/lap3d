@@ -17,7 +17,8 @@ The page has 43 laps from 6 flights of a human pilot, recorded with motion captu
 5. **Pilot:** the recorded sticks and the IMU give the throttle, the stick movement and the load.
 6. **Reasons:** a longer way costs time that is simple to calculate. A model of all laps shares the rest between the speed at the gate, the lowest speed in the turn and the throttle.
 7. **Calculated lap:** a model with the limits from the flights looks for the fastest line through all gates.
-8. **Page:** a web page draws the hall, the drones and the report from one file of 0.6 MB.
+8. **Camera:** a small model finds the gate corners in the pictures of the drone. A Kalman filter joins them with the IMU and gives the flight without motion capture.
+9. **Page:** a web page draws the hall, the drones and the report from one file of 0.6 MB.
 
 ## Results
 
@@ -64,6 +65,29 @@ A model looks for the fastest line through all gates. Its thrust limit is the ef
 
 The model knows the track by heart, makes no mistake and does not need to see the next gate. So read 3.90 s as about 3.8 to 4.0 s, and not as a time that the pilot must reach. `uv run --extra fastest python -m lap3d.fastest --check` prints the lap and the first two tests in about 2 minutes. The second program is from 2027-01-02, and it checked the version before a small change of the gate size (3.898 s, now 3.903 s). [docs/contract.md](docs/contract.md) has all assumptions.
 
+### How good is the camera line?
+
+The drone has a camera and a motion sensor (IMU). `lap3d.vision` calculates the flight from these two, and the motion capture is the truth to compare with. The corner model learns from flights 13p, 14p, 15p and 17p. All choices are made with 18p. Flight 16p is the final test, and the model ran on it once, on 2027-01-02.
+
+| Distance to the motion capture, flight 16p | True corners, median | 90 % | Corners from the model, median | 90 % |
+| --- | --- | --- | --- | --- |
+| One picture alone | 8.3 cm | 27.0 cm | 8.3 cm | 30.8 cm |
+| In flight, with the pictures so far | 5.5 cm | 11.0 cm | 5.8 cm | 11.7 cm |
+| After the flight, with all pictures (the line on the page) | 4.7 cm | 7.6 cm | **4.7 cm** | **7.5 cm** |
+
+The line on the page is 12 cm off at most. One picture alone can be wrong by many metres. The tilt is 0.8 degrees off (median), 1.5 degrees for 90 % and 15.8 degrees at most.
+
+| The lap report from the camera, flight 16p | Against the motion capture |
+| --- | --- |
+| Laps | 6 of 6 found, no wrong ones |
+| Lap time | 2 ms off (median), 4 ms at most |
+| Lost time of a part | 3 ms off (median), 5 ms for 90 %, 9 ms at most |
+| Reasons | 35 of the 37 measured ones are there, and 3 others |
+
+`uv run python -m lap3d.vision.fly 16p` prints the first table and the laps, with `--labels` for the true corners (this downloads the labels). `uv run --extra fastest python -m lap3d.build` prints the report.
+
+The model saw every third picture of the training flights in half the size, 12 times. All flights are on one track in one hall, so the numbers say nothing about another hall. The line needs the map of the gates, and [docs/contract.md](docs/contract.md) lists everything else that it gets.
+
 ## Try it
 
 You need [uv](https://docs.astral.sh/uv/) and [Node.js](https://nodejs.org) 22.
@@ -90,7 +114,7 @@ npm run dev
 | 0.1 (done) | All laps in 3D, and the time lost from gate to gate |
 | 0.2 (done) | Why a lap loses time: the line, the speed, the sticks |
 | 0.3 (done) | The fastest lap that the same effort allows on this track |
-| 0.4 | The gates and the position of the drone from its camera |
+| 0.4 (done) | The gates and the position of the drone from its camera |
 | 1.0.0 | The full way from a flight to the report, with a file format that stays |
 
 ## Checks

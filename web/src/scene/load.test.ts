@@ -1,7 +1,7 @@
 import { readFile } from 'node:fs/promises'
 import { beforeAll, describe, expect, it } from 'vitest'
 import golden from './golden.json'
-import { decode, unzip, type Scene } from './load'
+import { asSeen, decode, unzip, type Scene } from './load'
 
 let scene: Scene
 
@@ -37,7 +37,7 @@ describe('decode', () => {
 
   it('reads the line that nobody flew', () => {
     const [other] = scene.others
-    expect(scene.others).toHaveLength(1)
+    expect(scene.others.map((line) => line.kind)).toEqual(['fastest', 'camera'])
     expect(other.kind).toBe('fastest')
     expect(other.samples).toBe(golden.other.samples)
     expect(other.place[other.samples - 1]).toBeCloseTo(7, 3)
@@ -47,5 +47,17 @@ describe('decode', () => {
   it('refuses another file', () => {
     expect(() => decode(new ArrayBuffer(64))).toThrow('not a lap3d scene')
     expect(() => decode(new ArrayBuffer(3))).toThrow('not a lap3d scene')
+  })
+})
+
+describe('asSeen', () => {
+  it('gives a lap the times and the reasons of its camera line', () => {
+    const [fastest, camera] = scene.others
+    const lap = asSeen(scene.laps[1], camera)
+    expect(lap.time).toBeCloseTo(scene.laps[1].time + 0.002, 4)
+    expect(lap.gateTimes).toHaveLength(8)
+    expect(lap.number).toBe(2)
+    expect(asSeen(scene.laps[1], fastest)).toBe(scene.laps[1])
+    expect(asSeen(scene.laps[1], undefined)).toBe(scene.laps[1])
   })
 })

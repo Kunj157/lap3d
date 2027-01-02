@@ -8,10 +8,10 @@ import { withoutOverlap } from './labels'
 const ABOVE_GATE = 1.3 // m over the centre
 const NEAR = 1.5 // m. A label on a nearer gate covers the view
 
-type Props = { stage: Stage; scene: Scene; lap: Lap; rival: Line; name: string; clock: Clock }
+type Props = { stage: Stage; scene: Scene; lap: Lap; rival: Line; camera: boolean; name: string; clock: Clock }
 
-/** Labels over the gates and the pale drone. A passed gate shows the time against the rival there. */
-export function Tags({ stage, scene, lap, rival, name, clock }: Props) {
+/** Labels over the gates and the pale drone. A passed gate shows the time against the rival there, but not against the camera line of the same lap. */
+export function Tags({ stage, scene, lap, rival, camera, name, clock }: Props) {
   const layer = useRef<HTMLDivElement>(null)
   useEffect(() => {
     const [ghost, ...gates] = [...layer.current!.children] as HTMLElement[]
@@ -33,7 +33,7 @@ export function Tags({ stage, scene, lap, rival, name, clock }: Props) {
         put(gates[g], gateSpots[g])
         // Gate 1 is the start and the end of the lap.
         const index = g === 0 && time >= lap.gateTimes[7] - 0.01 ? 7 : g
-        const passed = lap !== rival && index > 0 && time >= lap.gateTimes[index] - 0.01
+        const passed = lap !== rival && !camera && index > 0 && time >= lap.gateTimes[index] - 0.01
         const text = passed ? signedSeconds(lap.gateTimes[index] - rival.gateTimes[index], 2) : `Gate ${gate.number}`
         if (gates[g].textContent !== text) gates[g].textContent = text
       })
@@ -41,7 +41,7 @@ export function Tags({ stage, scene, lap, rival, name, clock }: Props) {
     return () => {
       stage.onDraw = () => {}
     }
-  }, [stage, scene, lap, rival, clock])
+  }, [stage, scene, lap, rival, camera, clock])
   return (
     <div ref={layer} className="tags" aria-hidden="true">
       <span className="tag ghost">{name}</span>

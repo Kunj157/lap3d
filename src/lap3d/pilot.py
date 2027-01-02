@@ -12,6 +12,7 @@ from lap3d.track import Gate
 
 # The recorder is behind the motion capture. Found as the shift with the best match between the gyro and
 # the turn rate, and between the accelerometer and the derivative of the velocity, in flights 13p to 18p.
+# For the camera line, 13p, 15p and 17p alone also prefer 0.018 s over the 0.022 s of a second method.
 STICK_DELAY = 0.018  # s
 LOAD_DELAY = 0.044  # s
 GRAVITY = 9.81  # m/s²

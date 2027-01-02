@@ -4,6 +4,13 @@ All important changes are in this file. The format is [Keep a Changelog](https:/
 
 ## [Unreleased]
 
+### Added
+
+- The flight from the camera and the IMU of the drone (`lap3d.vision`), without motion capture
+- The page shows the camera line of flight 16p next to the measured line, with the distance between them
+- The lap report from the camera only, and its difference to the measured report
+- `notebooks/corners.ipynb` trains the corner model on Kaggle
+
 ## [0.3.0] - 2027-01-02
 
 ### Added

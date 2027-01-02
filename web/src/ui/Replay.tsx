@@ -3,7 +3,7 @@ import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore
 import { Clock } from '../scene/clock'
 import { speedDomain, speedGradient } from '../scene/colour'
 import { nearestToMedian } from '../scene/compare'
-import type { Line, Scene } from '../scene/load'
+import { asSeen, type Line, type Scene } from '../scene/load'
 import { Stage, type View } from '../stage/Stage'
 import { About } from './About'
 import { Figures } from './Figures'
@@ -22,6 +22,8 @@ const VIEWS: { id: View; label: string }[] = [
 const SPEEDS = [1, 0.5, 0.25, 0.1]
 const BESIDE = '(min-width: 1180px)' // the side panel has its own place next to the stage
 
+/** What the pale drone is: the best lap, the calculated lap, or the chosen lap as the camera sees it */
+type Against = 'best' | 'fastest' | 'camera'
 type Panel = 'laps' | 'report' | null
 
 const watchWidth = (call: () => void) => {
@@ -66,9 +68,15 @@ export function Replay({ scene }: { scene: Scene }) {
   const lap = scene.laps[chosen]
   const best = scene.laps[scene.best]
   const fastest = scene.others.find((other) => other.kind === 'fastest')
-  const [against, setAgainst] = useState<'best' | 'fastest'>('best')
-  const calculated = against === 'fastest' && fastest !== undefined
-  const rival: Line = calculated ? fastest : best
+  const [against, setAgainst] = useState<Against>('best')
+  const cameraLine = (index: number) => scene.others.find((other) => other.kind === 'camera' && other.lap === index)
+  const rivals = (index: number): Partial<Record<Against, Line>> => ({ best, fastest, camera: cameraLine(index) })
+  const seen = cameraLine(chosen)
+  const rival: Line = rivals(chosen)[against] ?? best
+  const calculated = rival === fastest
+  const camera = rival === seen
+  const reported = useMemo(() => (camera ? asSeen(lap, seen) : lap), [camera, lap, seen])
+  const reportedBest = camera ? asSeen(best, cameraLine(scene.best)) : best
 
   useEffect(() => {
     let s: Stage
@@ -157,12 +165,14 @@ export function Replay({ scene }: { scene: Scene }) {
   const choose = (index: number) => {
     closeOver()
     stage.current?.stopTurn()
-    stage.current?.setChosen(index, rival)
+    const next = rivals(index)[against]
+    if (!next) setAgainst('best') // only some laps have a camera line
+    stage.current?.setChosen(index, next ?? best)
     setChosen(index)
     clock.set({ time: 0, duration: scene.laps[index].time, stopAt: null, playing: true })
   }
-  const race = (name: 'best' | 'fastest') => {
-    stage.current?.setChosen(chosen, name === 'fastest' && fastest ? fastest : best)
+  const race = (name: Against) => {
+    stage.current?.setChosen(chosen, rivals(chosen)[name] ?? best)
     setAgainst(name)
   }
   const look = (v: View) => {
@@ -218,7 +228,7 @@ export function Replay({ scene }: { scene: Scene }) {
           </button>
         </div>
       )}
-      {drawn && !lost && <Tags stage={drawn} scene={scene} lap={lap} rival={rival} name={calculated ? 'Calculated lap' : 'Best lap'} clock={clock} />}
+      {drawn && !lost && <Tags stage={drawn} scene={scene} lap={lap} rival={rival} camera={camera} name={camera ? 'Seen by the camera' : calculated ? 'Calculated lap' : 'Best lap'} clock={clock} />}
       <header inert={covers}>
         <div>
           <h1>lap3d</h1>
@@ -254,9 +264,9 @@ export function Replay({ scene }: { scene: Scene }) {
       </header>
 
       <section ref={bar} className="panel" aria-label="Replay" inert={covers}>
-        <Sticks lap={lap} best={calculated || lap === best ? null : best} rate={scene.rate} clock={clock} />
+        <Sticks lap={lap} best={rival !== best || lap === best ? null : best} rate={scene.rate} clock={clock} />
         <div className="figures">
-          <Figures lap={lap} rival={rival} rate={scene.rate} clock={clock} />
+          <Figures lap={lap} rival={rival} camera={camera} rate={scene.rate} clock={clock} />
           {!reduced && (
             <button className="turn" aria-label={turning ? 'Stop' : 'Look around the drone'} onClick={lookAround}>
               <Rotate3d size={18} strokeWidth={1.5} />
@@ -268,7 +278,7 @@ export function Replay({ scene }: { scene: Scene }) {
           <button className="icon-button" onClick={toggle} aria-label={playing ? 'Pause' : 'Play'}>
             {playing ? <Pause size={18} strokeWidth={1.5} /> : <Play size={18} strokeWidth={1.5} />}
           </button>
-          <Strip lap={lap} rival={rival} rate={scene.rate} clock={clock} onSeek={seek} />
+          <Strip lap={lap} rival={rival} camera={camera} rate={scene.rate} clock={clock} onSeek={seek} />
           <button
             className="speed"
             onClick={() => clock.set({ rate: SPEEDS[(SPEEDS.indexOf(speed) + 1) % SPEEDS.length] })}
@@ -285,14 +295,21 @@ export function Replay({ scene }: { scene: Scene }) {
               </button>
             ))}
           </div>
-          {fastest && (
-            <div className="segments" role="group" aria-label="Race against">
-              <button aria-pressed={!calculated} onClick={() => race('best')}>
-                Best lap, {best.time.toFixed(2)} s
+          {(fastest || seen) && (
+            <div className={seen ? 'segments three' : 'segments'} role="group" aria-label="Race against">
+              <button aria-pressed={rival === best} onClick={() => race('best')}>
+                Best lap<span>, {best.time.toFixed(2)} s</span>
               </button>
-              <button aria-pressed={calculated} onClick={() => race('fastest')}>
-                Calculated, {fastest.time.toFixed(2)} s
-              </button>
+              {fastest && (
+                <button aria-pressed={calculated} onClick={() => race('fastest')}>
+                  Calculated<span>, {fastest.time.toFixed(2)} s</span>
+                </button>
+              )}
+              {seen && (
+                <button aria-pressed={camera} title="The line from the camera of the drone, against the measured one" onClick={() => race('camera')}>
+                  Camera
+                </button>
+              )}
             </div>
           )}
           <div className="legend">
@@ -306,7 +323,7 @@ export function Replay({ scene }: { scene: Scene }) {
       <div ref={beside} className="beside">
         {panel === 'laps' && <Laps scene={scene} chosen={chosen} onChoose={choose} onClose={() => setPanel(null)} />}
         {panel === 'report' && (
-          <Report scene={scene} lap={lap} best={best} clock={clock} onPart={playPart} onMoment={showMoment} onClose={() => setPanel(null)} />
+          <Report scene={scene} lap={reported} best={reportedBest} isBest={lap === best} camera={camera} clock={clock} onPart={playPart} onMoment={showMoment} onClose={() => setPanel(null)} />
         )}
       </div>
       <About dialog={about} />

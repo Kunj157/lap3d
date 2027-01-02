@@ -5,6 +5,8 @@
   "channels_flight-16p-trackRATM.csv": "d3fa27ea72b2fe24f63a2ed3e29c989c6a87451ac36be7054662fbde8ac4b24f",
   "channels_flight-17p-trackRATM.csv": "3f0c870626bc22b524713a0ad124a1815d8d8344997e7f70dbedd5840aff3ad6",
   "channels_flight-18p-trackRATM.csv": "4cd4a2386935be96371056c450384aba687c40b49b3879f4782d89e3e6f2ab36",
+  "corners-16p.npz": "b0174a828036ec33f5cd693d16dd112279df91dffbbc6c226f1067f6b51415c1",
+  "corners-18p.npz": "67c6bfbc504aa0012a923fe849f9e2631cbba54e292312a246d3fb8d3166fd98",
   "flight-13a-trackRATM_cam_ts_sync.csv": "5112b46dda9d4636ad0e07c04adfb16ff75aa08d7054fbbabf8ddec1f343a56f",
   "flight-13p-trackRATM_cam_ts_sync.csv": "0a67e2f086d122d2aa199e4367ff92d09572a8c40fcb8b0c4ceeea7a692da682",
   "flight-14a-trackRATM_cam_ts_sync.csv": "2206fc1eb178473f88f3d4ce04b0a80846b3b8732c93fcfd15f322b2d3c240ab",

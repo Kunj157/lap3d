@@ -99,6 +99,16 @@ def golden_scene():
         "load": 4.5,
     }
     line = replace(line, sticks=np.empty(0), load=np.empty(0))
+    # The second lap again, 5 cm higher, as the camera saw it.
+    head = headers[1]
+    seen = {key: head[key] for key in ("time", "gateTimes", "length", "topSpeed")} | {
+        "kind": "camera",
+        "lap": 1,
+        "ownGateTimes": [round(t + 0.002 * (k > 0), 4) for k, t in enumerate(head["gateTimes"])],
+        "causes": head["causes"],
+    }
+    seen_line = replace(line, **{k: getattr(laps[1], k) for k in ("rotation", "speed", "place")})
+    seen_line = replace(seen_line, position=laps[1].position + np.array([0, 0, 0.05]))
     best_parts = [
         {"time": float(PART_TIMES[:, p].min()), "lap": int(PART_TIMES[:, p].argmin())} for p in range(7)
     ]
@@ -107,11 +117,11 @@ def golden_scene():
         "gates": [gate(k) for k in range(7)],
         "laps": list(headers),
         "best": 0,
-        "others": [other],
+        "others": [other, seen],
         "bestParts": best_parts,
         "madeUp": True,
     }
-    return header, list(laps), [line]
+    return header, list(laps), [line, seen_line]
 
 
 def main():

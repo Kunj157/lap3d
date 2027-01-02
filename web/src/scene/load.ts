@@ -55,8 +55,14 @@ export type LapHead = LineHead & {
   causes: Cause[][]
 }
 
-/** A lap that nobody flew like this. fastest: calculated, with this thrust limit in g */
-export type OtherHead = LineHead & { kind: 'fastest'; load: number }
+/**
+ * A lap that nobody measured like this.
+ * fastest: calculated, with this thrust limit in g.
+ * camera: the lap with this index, as the camera of the drone and the IMU see it, at the same moments as the
+ *   measured lap. ownGateTimes are the gate times that the camera path itself gives, from its own start.
+ *   causes are the reasons of the report that uses only the camera and the recorder.
+ */
+export type OtherHead = LineHead & ({ kind: 'fastest'; load: number } | { kind: 'camera'; lap: number; ownGateTimes: number[]; causes: Cause[][] })
 
 export type Header = {
   /** Samples per second */
@@ -147,4 +153,11 @@ export async function loadScene(url: string): Promise<Scene> {
   const answer = await fetch(url)
   if (!answer.ok) throw new Error(`The scene file did not load (${answer.status})`)
   return decode(await unzip(await answer.arrayBuffer()))
+}
+
+/** The lap with the times, the way and the reasons that its camera line gives. */
+export function asSeen(lap: Lap, line: Other | undefined): Lap {
+  if (line?.kind !== 'camera') return lap
+  const { ownGateTimes, length, topSpeed, causes } = line
+  return { ...lap, gateTimes: ownGateTimes, time: ownGateTimes[7], length, topSpeed, causes }
 }

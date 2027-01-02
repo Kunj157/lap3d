@@ -65,6 +65,20 @@ test('races against the calculated lap', async ({ page }) => {
   expect(errors).toEqual([])
 })
 
+test('races against the line from the camera', async ({ page }) => {
+  await open(page)
+  await button(page, 'Pause').click()
+  await expect(button(page, 'Camera')).toHaveCount(0) // flight 13p has no camera line
+  await openPanel(page, 'Laps')
+  await button(page, /^16p, lap 4/).click()
+  await button(page, 'Camera').click()
+  await expect(page.locator('.tag.ghost')).toHaveText('Seen by the camera')
+  await expect(page.locator('.figures')).toContainText(/\d cm/)
+  await openPanel(page, 'Report')
+  await expect(page.locator('.side-panel')).toContainText('camera')
+  expect(errors).toEqual([])
+})
+
 test('each camera draws a different picture', async ({ page }) => {
   await open(page)
   await button(page, 'Pause').click()
