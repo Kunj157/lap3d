@@ -2,16 +2,18 @@
 
 import gzip
 import json
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from pathlib import Path
 
 import numpy as np
 
-MAGIC = b"LAP3D001"
+MAGIC = b"LAP3D002"
 POSITION_STEP = 0.001  # m. 16 bits reach 32 m, the hall needs 10 m
 ROTATION_STEP = 1 / 32767
 SPEED_STEP = 0.001  # m/s. 16 bits reach 65 m/s
 PLACE_STEP = 1 / 9000  # parts. 16 bits reach place 7.28, a lap ends at 7
+STICK_STEP = 0.001
+LOAD_STEP = 0.001  # g. 16 bits reach 65 g
 
 # Name, values for each sample, type in the file, step.
 ARRAYS = (
@@ -19,6 +21,8 @@ ARRAYS = (
     ("rotation", 4, "<i2", ROTATION_STEP),
     ("speed", 1, "<u2", SPEED_STEP),
     ("place", 1, "<u2", PLACE_STEP),
+    ("sticks", 4, "<i2", STICK_STEP),
+    ("load", 1, "<u2", LOAD_STEP),
 )
 
 
@@ -33,7 +37,14 @@ class Samples:
     position: np.ndarray  # [n, 3] m, hall axes
     rotation: np.ndarray  # [n, 4] unit quaternion w x y z, body to hall
     speed: np.ndarray  # [n] m/s
-    place: np.ndarray  # [n] parts, 0 at the start gate and 7 at the end
+    # The next three come from other modules. Empty: not set yet, and write_scene refuses it.
+    place: np.ndarray = field(
+        default_factory=lambda: np.empty(0)
+    )  # [n] parts, 0 at the start gate and 7 at the end
+    sticks: np.ndarray = field(
+        default_factory=lambda: np.empty(0)
+    )  # [n, 4] roll, pitch, yaw from -1 to 1, throttle from 0 to 1
+    load: np.ndarray = field(default_factory=lambda: np.empty(0))  # [n] g
 
 
 def write_scene(path: Path, header: dict, laps: list[Samples]) -> None:

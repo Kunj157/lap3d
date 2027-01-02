@@ -33,7 +33,6 @@ def resample(flight: Flight, lap: Lap, rate: float) -> Samples:
         position=position,
         rotation=rotation.as_quat(scalar_first=True),
         speed=speed,
-        place=np.empty(0),
     )
 
 

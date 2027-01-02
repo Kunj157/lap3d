@@ -29,6 +29,13 @@ CENTRES = np.array(
 )
 FORWARD = np.array([1, 1, -1, -1, 1, 1, -1])  # direction of flight along x
 PART_TIMES = np.array([[0.5, 0.45, 1.05, 0.5, 0.375, 0.5, 0.875], [0.55, 0.45, 1.25, 0.5, 0.4, 0.6, 1.0]])
+CAUSED = (0, 2, 5, 6)  # the parts where the second lap loses time, except one
+CAUSE = {
+    "kind": "entry",
+    "text": "13.0 m/s at the gate, 14.0 m/s in the best lap",
+    "time": 1.0,
+    "seconds": 0.05,
+}
 SHIFTS = np.array([[0, 0, 0], [0, 0.3, -0.2]])  # m, from the gate centres
 
 
@@ -66,8 +73,20 @@ def made_up_lap(k):
         "gateTimes": gate_times.tolist(),
         "length": round(float(length), 3),
         "topSpeed": round(float(speed.max()), 3),
+        "pilot": {
+            "maxLoad": 3.5,
+            "throttle": 0.5,
+            "margin": [0.765, 0.465][k],
+            "marginGate": 1,
+            "stickTravel": 1.9,
+        },
+        "causes": [[CAUSE] if k == 1 and part in CAUSED else [] for part in range(7)],
     }
-    return header, Samples(position, rotation.as_quat(scalar_first=True), speed, place)
+    # The sticks and the load are smooth curves without a meaning.
+    wave = np.sin(t * 6 + np.arange(4)[:, None]).T
+    sticks = np.c_[wave[:, :3] * [0.9, 0.4, 0.6], 0.5 + 0.5 * wave[:, 3]]
+    load = 2 + 1.5 * np.cos(t * 5)
+    return header, Samples(position, rotation.as_quat(scalar_first=True), speed, place, sticks, load)
 
 
 def golden_scene():
@@ -98,6 +117,8 @@ def main():
             "rotation": lap.rotation[k].round(4).tolist(),
             "speed": round(float(lap.speed[k]), 3),
             "place": round(float(lap.place[k]), 4),
+            "sticks": lap.sticks[k].round(3).tolist(),
+            "load": round(float(lap.load[k]), 3),
         }
         for i, lap in enumerate(laps)
         for k in (0, 123, len(lap.place) - 1)

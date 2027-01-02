@@ -39,7 +39,7 @@ def test_another_file_is_refused(tmp_path):
     (tmp_path / "s").write_bytes(gzip.compress(b"LAP3D000" + bytes(50)))
     with pytest.raises(SceneError, match="not a scene file"):
         read_scene(tmp_path / "s")
-    assert MAGIC == b"LAP3D001"
+    assert MAGIC == b"LAP3D002"
 
 
 def test_a_value_that_does_not_fit_is_refused(tmp_path):

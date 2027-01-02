@@ -18,6 +18,7 @@ SPIKE_BACK = 0.5  # the turn back is below this share of the smaller turn
 # Column names of the table, by the group that the Flight field comes from. Other columns are skipped.
 COLUMNS = {
     "time": ["elapsed_time"],
+    "clock": ["timestamp"],
     "position": [f"drone_{a}" for a in "xyz"],
     "velocity": [f"drone_velocity_linear_{a}" for a in "xyz"],
     "rotation": [f"drone_rot[{i}]" for i in range(9)],
@@ -52,6 +53,7 @@ class Flight:
     battery: np.ndarray  # [n] V
     markers: np.ndarray  # [7, 4, 3] m, median position of each gate marker over the flight
     repaired: np.ndarray  # [n] bool, the rows whose rotation was a camera spike and is replaced
+    clock: float = 0.0  # s, the time of the first row on the clock of the recorder, as in the raw tables
 
 
 def read_flight(path: Path) -> Flight:
@@ -101,6 +103,7 @@ def read_flight(path: Path) -> Flight:
         motors=groups["motors"],
         battery=groups["battery"][:, 0],
         markers=_median_markers(path, groups["markers"]),
+        clock=float(groups["clock"][0, 0]) * 1e-6,
     )
 
 

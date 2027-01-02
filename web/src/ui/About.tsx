@@ -19,6 +19,17 @@ export function About({ dialog }: { dialog: RefObject<HTMLDialogElement | null> 
           <li>The ribbon is the way of the lap. It tilts with the drone, and its colour is the speed.</li>
           <li>The curve below the numbers is the time lost against the best lap. Where it rises, the lap loses time.</li>
         </ul>
+        <h3>The sticks and the load</h3>
+        <p>
+          The two small boxes show the sticks of the radio, as the pilot moves them. The pale dot is the best lap at the same moment. The load is what
+          the drone feels: 1 g is hovering. A stick travel is the way from one end to the other end, for roll, pitch and yaw together.
+        </p>
+        <h3>Where the reasons come from</h3>
+        <p>
+          A longer way costs time that the page can calculate. The rest is a slower pace. A model of all 43 laps shares it between the speed at the
+          gate, the lowest speed in the turn and the throttle. On a flight that the model never saw, it misses the lost time of a part by 19 ms
+          (median). It describes the laps of one pilot and proves nothing about other pilots.
+        </p>
         <h3>How the numbers work</h3>
         <p>
           A gate counts when the drone passes its opening. The time of that moment comes from the two measurements before and after it. Between two

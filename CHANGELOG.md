@@ -4,6 +4,20 @@ All important changes are in this file. The format is [Keep a Changelog](https:/
 
 ## [Unreleased]
 
+## [0.2.0] - 2027-01-02
+
+### Added
+
+- Reasons for the lost time of each part: a longer way, a slow entry, a slower turn or less throttle, each with its share in seconds and a link to its moment in 3D
+- Live view of the two sticks and of the load in g
+- Numbers of the pilot for each lap: highest load, average throttle, distance to the gate edges and stick travel
+- `lap3d.build` prints how well the reasons explain flights that the model never saw
+
+### Changed
+
+- A linter checks the page code, also the rules of React
+- The scene file has the number `LAP3D002`, with the sticks, the load and the reasons
+
 ## [0.1.1] - 2027-01-02
 
 ### Added
