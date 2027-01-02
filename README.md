@@ -18,7 +18,7 @@ The page has 43 laps from 6 flights of a human pilot, recorded with motion captu
 6. **Reasons:** a longer way costs time that is simple to calculate. A model of all laps shares the rest between the speed at the gate, the lowest speed in the turn and the throttle.
 7. **Calculated lap:** a model with the limits from the flights looks for the fastest line through all gates.
 8. **Camera:** a small model finds the gate corners in the pictures of the drone. A Kalman filter joins them with the IMU and gives the flight without motion capture.
-9. **Page:** a web page draws the hall, the drones and the report from one file of 0.6 MB.
+9. **Page:** a web page draws the hall, the drones and the report from one file of 0.7 MB.
 
 ## Results
 
@@ -36,7 +36,7 @@ The page has 43 laps from 6 flights of a human pilot, recorded with motion captu
 
 | Layer | Error | Limit | Command |
 | --- | --- | --- | --- |
-| Gates | The corners are in the same place in all six flights, 0.9 cm apart at most | The error of the motion capture itself is not measured here | 1 |
+| Gates | Between the six flights, a corner is at most 0.9 cm away from its median place | The error of the motion capture itself is not measured here | 1 |
 | Gate times | With half of the measurements: 0.03 ms off (median), 0.5 ms at most | The same | 1 |
 | Time difference between the gates | Below 4 ms in 99 % of the places, 44 ms at most | The test slows each part evenly | 1 |
 | Reasons | 19 ms off the lost time of a part (median), 49 ms for 90 % | One pilot. They prove no cause | 2 |
@@ -114,7 +114,7 @@ You need [uv](https://docs.astral.sh/uv/) and [Node.js](https://nodejs.org) 22.
 scripts/page.sh
 ```
 
-This loads the tables (90 MB), calculates all laps and lines, builds the page and prints its address. It takes about TIME minutes. To change the page, use `npm run dev` in the folder `web`.
+This loads the tables (90 MB), calculates all laps and lines, builds the page and prints its address. It takes about 4 minutes. To change the page, use `npm run dev` in the folder `web`.
 
 ## Limits
 
@@ -124,7 +124,7 @@ This loads the tables (90 MB), calculates all laps and lines, builds the page an
 - All laps come from one pilot, one drone and one track.
 - The dataset also has an autonomous drone. The page does not show it: it flew a planned path on a track with slightly different gates, so a race between the two is not fair.
 
-## Plan until version 1.0.0
+## The way to version 1.0.0
 
 | Version | Goal |
 | --- | --- |
@@ -132,7 +132,7 @@ This loads the tables (90 MB), calculates all laps and lines, builds the page an
 | 0.2 (done) | Why a lap loses time: the line, the speed, the sticks |
 | 0.3 (done) | The fastest lap that the same effort allows on this track |
 | 0.4 (done) | The gates and the position of the drone from its camera |
-| 1.0.0 | The full way from a flight to the report, with a file format that stays |
+| 1.0.0 (done) | The full way from a flight to the report, with a file format that stays |
 
 ## Checks
 

@@ -4,6 +4,15 @@ All important changes are in this file. The format is [Keep a Changelog](https:/
 
 ## [Unreleased]
 
+### Added
+
+- `scripts/page.sh` goes from the dataset to the page with one command
+- The README has the error of each layer in one table, and `scripts/accuracy.py` also measures the gates and the gate times
+
+### Changed
+
+- The format of the scene file stays from now on. A test reads a later file with a new kind of line and a new key
+
 ## [0.4.0] - 2027-01-02
 
 ### Added
