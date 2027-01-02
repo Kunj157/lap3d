@@ -4,6 +4,8 @@ All important changes are in this file. The format is [Keep a Changelog](https:/
 
 ## [Unreleased]
 
+## [1.0.0] - 2027-01-02
+
 ### Added
 
 - `scripts/page.sh` goes from the dataset to the page with one command
