@@ -4,7 +4,7 @@ All important changes are in this file. The format is [Keep a Changelog](https:/
 
 ## [Unreleased]
 
-## [0.1.1] - 2027-01-02
+## [0.2.0] - 2027-01-02
 
 ### Added
 
@@ -17,6 +17,8 @@ All important changes are in this file. The format is [Keep a Changelog](https:/
 
 - A linter checks the page code, also the rules of React
 - The scene file has the number `LAP3D002`, with the sticks, the load and the reasons
+
+## [0.1.1] - 2027-01-02
 
 ### Added
 
