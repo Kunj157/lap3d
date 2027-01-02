@@ -16,11 +16,21 @@ from .compare import place_on_track, resample
 from .fastest import as_lap, effort, fastest_lap
 from .flight import read_flight
 from .laps import Lap, find_laps
-from .pilot import LapMeasures, PartMeasures, load_at, measure_lap, measure_parts, read_control, sticks_at
-from .scene import write_scene
+from .pilot import (
+    Control,
+    LapMeasures,
+    PartMeasures,
+    load_at,
+    measure_lap,
+    measure_parts,
+    read_control,
+    sticks_at,
+)
+from .scene import Samples, write_scene
 from .source import RACE_FLIGHTS, fetch
 from .track import Gate, find_gates, mean_gates
 from .vision.fly import camera_lines, compare, corners_file, see_flight
+from .vision.report import Report, camera_report, compare_reports
 
 OUT = Path(__file__).parents[2] / "web/public/race.scene"
 RATE = 120  # samples per second, as in the tables
@@ -148,6 +158,32 @@ def cause_numbers(
     return "\n".join(lines)
 
 
+def see_camera(
+    measured: Report, samples: list[Samples], control: Control, best: int
+) -> tuple[list[dict], list[Samples]]:
+    """Return the headers and the lines of the laps that the camera saw, with the report that they give."""
+    laps = measured.laps
+    flight, gates, corners, seen = see_flight(CAMERA_FLIGHT)
+    print(compare(flight, gates, corners, seen))
+    numbers = [k for k, lap in enumerate(laps) if lap.flight.name == CAMERA_FLIGHT]
+    found = [(numbers[k], lap, own) for k, lap, own in camera_lines([laps[k] for k in numbers], seen)]
+    owns = {k: own for k, _, own in found}
+    report = camera_report(laps, samples, measured.measures, owns, control, best, RATE)
+    print(compare_reports(measured, report, list(owns), best))
+    heads = [
+        {
+            "kind": "camera",
+            "lap": k,
+            "ownGateTimes": [round(float(t), 4) for t in own.gate_times - own.start],
+            "causes": [[cause_header(cause) for cause in part] for part in report.causes[k]],
+            **line_header(lap),
+        }
+        for k, lap, own in found
+    ]
+    lines = [replace(resample(lap.flight, lap, RATE), place=samples[k].place) for k, lap, _ in found]
+    return heads, lines
+
+
 def main(arguments: list[str]) -> int:
     human, automatic = [], []
     for name in RACE_FLIGHTS:
@@ -194,16 +230,10 @@ def main(arguments: list[str]) -> int:
     others = [{"kind": "fastest", "load": round(limits.thrust, 2), **line_header(calculated)}]
     lines = [line]
     if corners_file(CAMERA_FLIGHT).exists():
-        seen = see_flight(CAMERA_FLIGHT)
-        print(compare(*seen))
-        first = next(k for k, lap in enumerate(laps) if lap.flight.name == CAMERA_FLIGHT)
-        for k, lap, own in camera_lines([lap for lap in laps if lap.flight.name == CAMERA_FLIGHT], seen[-1]):
-            line = resample(lap.flight, lap, RATE)
-            lines.append(replace(line, place=placed[first + k].place))
-            gate_times = [round(float(t), 4) for t in own.gate_times - own.start]
-            others.append(
-                {"kind": "camera", "lap": first + k, "ownGateTimes": gate_times, **line_header(lap)}
-            )
+        measured = Report(laps, measures, causes)
+        heads, seen = see_camera(measured, placed, controls[CAMERA_FLIGHT], best)
+        others += heads
+        lines += seen
     pilot = [
         pilot_header(measure_lap(lap, gates_of[lap.flight.name], controls[lap.flight.name])) for lap in laps
     ]

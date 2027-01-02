@@ -157,7 +157,7 @@ others      lines that were not measured: {kind, time, gateTimes [8], length, to
              kind "camera": laps[lap] as the camera and the IMU see it, at the same moments as the measured lap.
              time, gateTimes, length, topSpeed: time and gateTimes are those of the measured lap, the other two
              come from the camera path. ownGateTimes [8]: the gate times that the camera path itself gives,
-             from its own start
+             from its own start. causes: as in a lap, from the report that uses only the camera and the recorder
 best        index of the best lap
 bestParts   7 x {time, lap}: the smallest time of each part and the lap that flew it
 madeUp      true in a scene with made-up values. The page then says so

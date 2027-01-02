@@ -3,7 +3,7 @@ import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore
 import { Clock } from '../scene/clock'
 import { speedDomain, speedGradient } from '../scene/colour'
 import { nearestToMedian } from '../scene/compare'
-import type { Line, Scene } from '../scene/load'
+import { asSeen, type Line, type Scene } from '../scene/load'
 import { Stage, type View } from '../stage/Stage'
 import { About } from './About'
 import { Figures } from './Figures'
@@ -75,6 +75,8 @@ export function Replay({ scene }: { scene: Scene }) {
   const rival: Line = rivals(chosen)[against] ?? best
   const calculated = rival === fastest
   const camera = rival === seen
+  const reported = useMemo(() => (camera ? asSeen(lap, seen) : lap), [camera, lap, seen])
+  const reportedBest = camera ? asSeen(best, cameraLine(scene.best)) : best
 
   useEffect(() => {
     let s: Stage
@@ -321,7 +323,7 @@ export function Replay({ scene }: { scene: Scene }) {
       <div ref={beside} className="beside">
         {panel === 'laps' && <Laps scene={scene} chosen={chosen} onChoose={choose} onClose={() => setPanel(null)} />}
         {panel === 'report' && (
-          <Report scene={scene} lap={lap} best={best} clock={clock} onPart={playPart} onMoment={showMoment} onClose={() => setPanel(null)} />
+          <Report scene={scene} lap={reported} best={reportedBest} isBest={lap === best} camera={camera} clock={clock} onPart={playPart} onMoment={showMoment} onClose={() => setPanel(null)} />
         )}
       </div>
       <About dialog={about} />

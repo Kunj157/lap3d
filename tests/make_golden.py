@@ -105,6 +105,7 @@ def golden_scene():
         "kind": "camera",
         "lap": 1,
         "ownGateTimes": [round(t + 0.002 * (k > 0), 4) for k, t in enumerate(head["gateTimes"])],
+        "causes": head["causes"],
     }
     seen_line = replace(line, **{k: getattr(laps[1], k) for k in ("rotation", "speed", "place")})
     seen_line = replace(seen_line, position=laps[1].position + np.array([0, 0, 0.05]))
