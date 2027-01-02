@@ -1,9 +1,9 @@
-// Draws the race with three.js: the hall, the chosen lap and the best lap. World: metres, z up.
+// Draws the race with three.js: the hall, the chosen lap and its rival. World: metres, z up.
 import * as THREE from 'three'
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js'
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js'
 import { speedDomain } from '../scene/colour'
-import type { Scene } from '../scene/load'
+import type { Line, Scene } from '../scene/load'
 import { chase, cockpit, side, wholeTrack, type Pose, type View } from './cameras'
 import { buildDrone, type Drone } from './drone'
 import { addFloor, addGates, addLight, HALL_COLOUR, LIGHT_HEIGHT, type Box } from './hall'
@@ -46,7 +46,7 @@ export class Stage {
   private readonly reduced = matchMedia('(prefers-reduced-motion: reduce)').matches
   private readonly reflections: THREE.WebGLRenderTarget
   private readonly roof: THREE.Object3D
-  private readonly ghost: Flyer
+  private ghost: Flyer | null = null
   private chosen!: Flyer
   private view: View | 'free' = 'chase'
   private freeFollows = true
@@ -63,6 +63,7 @@ export class Stage {
     private readonly host: HTMLElement,
     private readonly scene: Scene,
     chosen: number,
+    rival: Line,
   ) {
     this.renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' })
     this.renderer.shadowMap.enabled = true
@@ -96,8 +97,7 @@ export class Stage {
     this.controls.addEventListener('start', this.takeOver)
     this.controls.addEventListener('change', () => (this.dirty = true))
 
-    this.ghost = this.addFlyer(scene.best, GHOST_COLOUR, true)
-    this.setChosen(chosen)
+    this.setChosen(chosen, rival)
     this.resize()
   }
 
@@ -109,8 +109,7 @@ export class Stage {
     return box
   }
 
-  private addFlyer(index: number, colour: number, ghost: boolean): Flyer {
-    const lap = this.scene.laps[index]
+  private addFlyer(lap: Line, colour: number, ghost: boolean): Flyer {
     const flyer = {
       path: new Path(lap, this.scene.rate),
       drone: buildDrone(colour, ghost),
@@ -120,29 +119,35 @@ export class Stage {
     return flyer
   }
 
+  private get flyers(): Flyer[] {
+    return this.ghost ? [this.chosen, this.ghost] : [this.chosen]
+  }
+
   private removeFlyer(flyer: Flyer) {
     this.world.remove(flyer.drone.group, flyer.ribbon.mesh)
     flyer.drone.dispose()
     flyer.ribbon.dispose()
   }
 
-  setChosen(index: number) {
+  /** The rival is the pale drone. When it is the chosen lap itself, there is no pale drone. */
+  setChosen(index: number, rival: Line) {
     const old = this.chosen
-    this.chosen = this.addFlyer(index, CHOSEN_COLOUR, false)
+    const lap = this.scene.laps[index]
+    this.chosen = this.addFlyer(lap, CHOSEN_COLOUR, false)
     if (old) {
       // A camera that follows the drone moves on from here to the new lap.
       this.chosen.drone.group.position.copy(old.drone.group.position)
       this.removeFlyer(old)
     }
-    const alone = index === this.scene.best
-    this.ghost.drone.group.visible = this.ghost.ribbon.mesh.visible = !alone
+    if (this.ghost) this.removeFlyer(this.ghost)
+    this.ghost = rival === lap ? null : this.addFlyer(rival, GHOST_COLOUR, true)
     this.setTime(this.seconds)
   }
 
   setTime(seconds: number) {
     const before = this.chosen.drone.group.position.clone()
     this.seconds = seconds
-    for (const flyer of [this.chosen, this.ghost]) {
+    for (const flyer of this.flyers) {
       const { group } = flyer.drone
       const own = Math.min(seconds, flyer.path.lap.time) // the faster drone waits at the finish
       flyer.path.position(own, group.position)
@@ -267,10 +272,11 @@ export class Stage {
     this.dirty = true
   }
 
-  /** The point over the best drone for its label. null: the chosen lap is the best lap. */
+  /** The point over the pale drone for its label. null: there is none. */
   get ghostLabel(): THREE.Vector3 | null {
-    const { group } = this.ghost.drone
-    return group.visible ? group.position.clone().setZ(group.position.z + 0.15 * group.scale.x) : null
+    if (!this.ghost) return null
+    const { position, scale } = this.ghost.drone.group
+    return position.clone().setZ(position.z + 0.15 * scale.x)
   }
 
   /** Draws a picture only if something changed. */
@@ -309,7 +315,7 @@ export class Stage {
 
   private sizeDrones() {
     const perMetre = this.host.clientHeight / (2 * Math.tan((this.camera.fov * Math.PI) / 360))
-    for (const { drone, ribbon } of [this.chosen, this.ghost]) {
+    for (const { drone, ribbon } of this.flyers) {
       const distance = Math.max(this.camera.position.distanceTo(drone.group.position), 0.05)
       const pixels = (DRONE_WIDTH * perMetre) / distance
       ribbon.setDistance(distance)
@@ -334,8 +340,7 @@ export class Stage {
   dispose() {
     this.onLost = () => {} // the browser can still send events for the old canvas
     this.controls.dispose()
-    this.removeFlyer(this.chosen)
-    this.removeFlyer(this.ghost)
+    for (const flyer of this.flyers) this.removeFlyer(flyer)
     this.reflections.dispose()
     this.world.traverse((o) => {
       if (!(o instanceof THREE.Mesh)) return

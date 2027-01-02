@@ -21,7 +21,7 @@ export function Laps({ scene, chosen, onChoose, onClose }: Props) {
         </button>
       </div>
       <p>
-        From {flights} flights by the pilot. Pick one to race it against the best lap.
+        From {flights} flights by the pilot. Pick one to fly it.
       </p>
       <div className="segments" role="group" aria-label="Order">
         <button aria-pressed={byTime} onClick={() => setByTime(true)}>
