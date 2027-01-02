@@ -66,6 +66,7 @@ npm run dev
 ```bash
 scripts/check.sh                            # Python
 cd web && npm ci && npm run check           # web page
+npm run build && npm run browser            # web page in real browsers, after: npx playwright install
 ```
 
 [docs/contract.md](docs/contract.md) has the units, the axes, the definitions and the layout of the scene file.

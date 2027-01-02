@@ -32,6 +32,8 @@ type Flyer = { path: Path; drone: Drone; ribbon: Ribbon }
 export class Stage {
   /** The visitor turned the camera by hand. */
   onFreeView: () => void = () => {}
+  /** The browser took the 3D memory away (true) or gave it back (false). Phones do this to pages in the background. */
+  onLost: (lost: boolean) => void = () => {}
   /** After each picture, for the labels in the HTML. */
   private drawn: () => void = () => {}
   private readonly renderer: THREE.WebGLRenderer
@@ -67,6 +69,8 @@ export class Stage {
     this.renderer.toneMapping = THREE.ACESFilmicToneMapping
     this.renderer.toneMappingExposure = 1.1
     host.append(this.renderer.domElement)
+    this.renderer.domElement.addEventListener('webglcontextlost', () => this.onLost(true))
+    this.renderer.domElement.addEventListener('webglcontextrestored', () => this.onLost(false))
     this.world.background = new THREE.Color(HALL_COLOUR)
     this.world.fog = this.fog
     this.camera.up.set(0, 0, 1) // OrbitControls reads it only once, when it is made
