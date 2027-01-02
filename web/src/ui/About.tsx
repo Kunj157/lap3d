@@ -41,7 +41,7 @@ export function About({ dialog }: { dialog: RefObject<HTMLDialogElement | null> 
         <p>
           The laps of flight 16p have a second line. It comes only from the camera on the drone and its motion sensor. A small model finds the corners
           of the gates in each picture. Their known places in the hall then tell where the drone is. The model never saw the pictures of this flight
-          before. With the camera line, the curve below the numbers is the distance to the measured line, and the report uses only the camera and the
+          before. The line is 4.7 cm away from the measured one (median), and 12 cm at most. With the camera line, the curve below the numbers is the distance to the measured line, and the report uses only the camera and the
           recorder.
         </p>
         <h3>How the numbers work</h3>
