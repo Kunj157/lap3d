@@ -13,6 +13,7 @@ import numpy as np
 
 from .causes import LOSS, Cause, explain, find_slopes, unseen_errors
 from .compare import place_on_track, resample
+from .fastest import as_lap, effort, fastest_lap
 from .flight import read_flight
 from .laps import Lap, find_laps
 from .pilot import LapMeasures, PartMeasures, load_at, measure_lap, measure_parts, read_control, sticks_at
@@ -53,7 +54,23 @@ def cause_header(cause: Cause) -> dict:
     }
 
 
-def header(gates: list[Gate], laps: list[Lap], pilot: list[dict], causes: list[list[list[Cause]]]) -> dict:
+def line_header(lap: Lap) -> dict:
+    """Return the part of the header that a real lap and a calculated lap have in common."""
+    return {
+        "time": float(lap.time),
+        "gateTimes": (np.asarray(lap.gate_times) - lap.start).tolist(),
+        "length": round(float(lap.length), 3),
+        "topSpeed": round(float(lap.top_speed), 3),
+    }
+
+
+def header(
+    gates: list[Gate],
+    laps: list[Lap],
+    pilot: list[dict],
+    causes: list[list[list[Cause]]],
+    others: list[dict],
+) -> dict:
     return {
         "rate": RATE,
         "gates": [
@@ -70,15 +87,13 @@ def header(gates: list[Gate], laps: list[Lap], pilot: list[dict], causes: list[l
                 "flight": lap.flight.name,
                 "number": lap.number,
                 "start": round(float(lap.start), 6),
-                "time": float(lap.time),
-                "gateTimes": (np.asarray(lap.gate_times) - lap.start).tolist(),
-                "length": round(float(lap.length), 3),
-                "topSpeed": round(float(lap.top_speed), 3),
+                **line_header(lap),
                 "pilot": p,
                 "causes": [[cause_header(c) for c in part] for part in q],
             }
             for lap, p, q in zip(laps, pilot, causes, strict=True)
         ],
+        "others": others,
         "best": best_of(laps),
         "bestParts": best_parts(laps),
         "madeUp": False,
@@ -167,11 +182,20 @@ def main(arguments: list[str]) -> int:
     causes = explain(laps, placed, measures, best, RATE)
     print(cause_numbers(laps, measures, causes, best))
     gates_of = {flight.name: gates for flight, gates, _ in human}
+    loads = [effort(lap, controls[lap.flight.name]) for lap in laps]
+    corners = {name: np.array([gate.corners for gate in gates]) for name, gates in gates_of.items()}
+    real, limits, way = fastest_lap(laps, loads, corners)
+    calculated = as_lap(way, real)
+    print(f"Calculated fastest lap: {calculated.time:.3f} s with a thrust of up to {limits.thrust:.2f} g")
+    line = resample(calculated.flight, calculated, RATE)
+    line = replace(line, place=place_on_track(line, calculated, samples[best], laps[best], RATE))
+    others = [{"kind": "fastest", "load": round(limits.thrust, 2), **line_header(calculated)}]
     pilot = [
         pilot_header(measure_lap(lap, gates_of[lap.flight.name], controls[lap.flight.name])) for lap in laps
     ]
     OUT.parent.mkdir(parents=True, exist_ok=True)
-    write_scene(OUT, header(mean_gates([gates for _, gates, _ in human]), laps, pilot, causes), placed)
+    head = header(mean_gates([gates for _, gates, _ in human]), laps, pilot, causes, others)
+    write_scene(OUT, head, placed, [line])
     print(f"{OUT.name}: {OUT.stat().st_size / 1e6:.2f} MB")
     return 0
 

@@ -98,14 +98,27 @@ A part is explained when the lap loses 0.02 s or more against the best lap. The 
 - The moment of a cause: for `entry` the gate pass, for `turn` the lowest speed, for `way` the place where the lap is farthest away from the best lap at the same place, for `throttle` the place where its throttle is the most behind.
 - If a turn part has a longer way and the turn starts 0.2 m or more later, the sentence says that too. The turn parts come from all laps together.
 
+## The calculated lap
+
+`lap3d.fastest` looks for the fastest lap with the effort of the best real lap. It is an estimate with these assumptions:
+
+- The drone is a point with a thrust direction. Motion: acceleration = thrust - drag x velocity - gravity.
+- The thrust is at most the effort of the best lap: the root mean square of its thrust, which comes from the accelerometer and the drag. The real drone can push harder for a moment (6.3 g with full throttle), so the limit describes the pilot and not the motors.
+- The thrust direction turns with at most 13.1 rad/s. The flights stop at this value, which is the limit of the flight controller. The turn acceleration is at most 200 rad/s².
+- The drag is 0.6 1/s in all directions. The data shows 0.37 forward and 0.72 to the side.
+- The middle of the drone stays 0.3 m away from the gate frames, which are 0.3 m wide. The pilot keeps this distance in 95 % of the passes. After a pass, the whole gate is solid.
+- The lap stays in the room that the real laps use. It starts and ends at gate 1 with the same speed.
+- The nose points along the flight. The model does not ask if the pilot can see the next gate.
+
 ## race.scene
 
 One gzip file, little endian. After unzip:
 
-1. 8 bytes: `LAP3D002`. A change of the layout needs a new number.
+1. 8 bytes: `LAP3D003`. A change of the layout needs a new number.
 2. uint32: length of the header in bytes.
 3. The header: JSON, filled with spaces to a multiple of 4.
 4. Six arrays, one after the other. Each one holds lap after lap, in the order of the header.
+5. The first four of these arrays again, for the lines in `others`.
 
 | Array | Values for each sample | Type | One step is |
 | --- | --- | --- | --- |
@@ -126,9 +139,11 @@ gates       7 x {number, centre [3], normal [3], corners [4][3]}
 laps        {flight, number, start, time, gateTimes [8] from 0 to the lap time, length, topSpeed, samples,
              pilot {maxLoad, throttle, margin, marginGate, stickTravel},
              causes 7 x [{kind, text, time, seconds}], empty for a part without a clear cause}
+others      laps that nobody flew like this: {kind, time, gateTimes [8], length, topSpeed, samples, ...}
+             kind "fastest": the calculated lap, with load: its thrust limit in g
 best        index of the best lap
 bestParts   7 x {time, lap}: the smallest time of each part and the lap that flew it
 madeUp      true in a scene with made-up values. The page then says so
 ```
 
-The tests of both languages read `web/src/scene/golden.scene`. `tests/make_golden.py` writes it. It has 2 laps with made-up values on the real gates, so nothing in it is a result.
+The tests of both languages read `web/src/scene/golden.scene`. `tests/make_golden.py` writes it. It has 2 laps and 1 other line with made-up values on the real gates, so nothing in it is a result.

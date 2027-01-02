@@ -14,9 +14,15 @@ dependencies = [
 [project.optional-dependencies]
 # Only to train the corner model and to find the corners in the pictures.
 vision = ["pillow>=10", "torch>=2.5", "torchvision>=0.20"]
+# Only to calculate the fastest lap.
+fastest = ["casadi>=3.6"]
 
 [dependency-groups]
-dev = ["pytest>=8.3", "ruff>=0.8"]
+dev = [
+    "casadi>=3.6",
+    "pytest>=8.3",
+    "ruff>=0.8",
+]
 
 [build-system]
 requires = ["hatchling"]

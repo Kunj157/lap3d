@@ -1,6 +1,6 @@
 // The way of one lap as a function of time. It also answers a little before the start and after the end.
 import * as THREE from 'three'
-import type { Lap } from '../scene/load'
+import type { Line } from '../scene/load'
 import { between } from '../scene/sample'
 
 const EDGE_SAMPLES = 4
@@ -16,7 +16,7 @@ export class Path {
   private readonly headings: number[]
 
   constructor(
-    readonly lap: Lap,
+    readonly lap: Line,
     private readonly rate: number,
   ) {
     this.last = (lap.samples - 1) / rate
