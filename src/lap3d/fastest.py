@@ -16,6 +16,7 @@ from pathlib import Path
 
 import numpy as np
 from scipy.interpolate import CubicHermiteSpline
+from scipy.optimize import brentq
 from scipy.signal import butter, savgol_filter, sosfiltfilt
 
 from lap3d.flight import read_flight
@@ -30,6 +31,7 @@ LOOSE = 5  # steps next to a gate pass where the drone may still be in the openi
 LEAST_THRUST = 0.2  # g
 BAR = 0.3  # m, width of the gate frame
 SMOOTH = 0.1  # s, for the acceleration of a real lap
+SLACK = 0.02  # m, the way may come this much closer to a frame between two steps of the search
 TUBE = 0.15  # m, half a drone
 WORKERS = 5
 
@@ -70,15 +72,18 @@ class Way:
         return np.r_[0.0, np.cumsum(steps)]
 
 
-def way_of(lap: Lap, drag: float = Limits.drag) -> Way:
-    """Return a real lap as nodes, with the thrust that it needed."""
+def smooth_motion(lap: Lap) -> tuple[np.ndarray, np.ndarray, np.ndarray, np.ndarray]:
+    """Return times, position, velocity and acceleration of a lap every 5 ms, without the noise of the recorder."""
     flight, step = lap.flight, 0.005
     even = np.arange(lap.gate_times[0] - 0.3, lap.gate_times[-1] + 0.3, step)
     window = int(SMOOTH / step) | 1
     raw = CubicHermiteSpline(flight.time, flight.position, flight.velocity)(np.clip(even, 0, flight.time[-1]))
-    position, velocity, acceleration = (
-        savgol_filter(raw, window, 4, deriv=k, delta=step, axis=0) for k in range(3)
-    )
+    return even, *(savgol_filter(raw, window, 4, deriv=k, delta=step, axis=0) for k in range(3))
+
+
+def way_of(lap: Lap, drag: float = Limits.drag) -> Way:
+    """Return a real lap as nodes, with the thrust that it needed."""
+    even, position, velocity, acceleration = smooth_motion(lap)
     edges = [
         np.linspace(a, b, NODES + 1)[:-1]
         for a, b in zip(lap.gate_times[:-1], lap.gate_times[1:], strict=True)
@@ -163,12 +168,15 @@ def solve(
 def gate_frame(corners: np.ndarray) -> tuple[np.ndarray, np.ndarray, float, float]:
     """Return the centre, the axes (normal, left, up as rows) and half the width and height of an opening."""
     across, high = corners[0] - corners[1], corners[0] - corners[3]
+    # Opposite edges differ by up to 4 cm. The shorter one counts, so that the opening is not too large.
+    width = min(np.linalg.norm(across), np.linalg.norm(corners[3] - corners[2]))
+    height = min(np.linalg.norm(high), np.linalg.norm(corners[1] - corners[2]))
     left, up = across / np.linalg.norm(across), high / np.linalg.norm(high)
     return (
         corners.mean(axis=0),
         np.array([np.cross(left, up), left, up]),
-        float(np.linalg.norm(across) / 2),
-        float(np.linalg.norm(high) / 2),
+        float(width / 2),
+        float(height / 2),
     )
 
 
@@ -270,7 +278,12 @@ def fastest_lap(laps: list[Lap], loads: list[float], gates: dict[str, np.ndarray
     """Return the best real lap, the limits from its effort, and the fastest way with these limits."""
     best = int(np.argmin([lap.time for lap in laps]))
     lap, limits = laps[best], Limits(loads[best])
-    return lap, limits, solve(way_of(lap), gates[lap.flight.name], limits, box=room(laps))
+    way = solve(way_of(lap), gates[lap.flight.name], limits, box=room(laps))
+    # The solid gates of the search are a little too small at the outer corners, so the real distance is checked here.
+    closest = closest_to_frames(way, gates[lap.flight.name])
+    if closest < limits.clearance - SLACK:
+        raise FastestError(f"the way is {closest:.2f} m from a gate frame, allowed are {limits.clearance} m")
+    return lap, limits, way
 
 
 def measure_limits(laps: list[Lap], controls: dict[str, Control], flights: dict[str, Path]) -> str:
@@ -331,6 +344,57 @@ def check_real_lines(laps: list[Lap], gates: dict[str, np.ndarray], loads: list[
     )
 
 
+def point_time(lap: Lap, thrust: float, drag: float = Limits.drag) -> float:
+    """Return the time of a point with this thrust limit (g) on exactly the line of a real lap.
+
+    It begins and ends with the real speed, and it can push in each direction at once. The thrust has to carry it,
+    to bend its way and to beat the drag. What is left over makes it faster or slower.
+    """
+    even, position, velocity, acceleration = smooth_motion(lap)
+    times = np.linspace(lap.gate_times[0], lap.gate_times[-1], 1500)
+    p, v, a = (
+        np.column_stack([np.interp(times, even, x[:, k]) for k in range(3)])
+        for x in (position, velocity, acceleration)
+    )
+    real = np.linalg.norm(v, axis=1)
+    along = v / real[:, None]
+    bend = (a - (a * along).sum(axis=1)[:, None] * along) / real[:, None] ** 2
+    climb = -along @ DOWN  # the part of the gravity against the way
+    carry = -DOWN - climb[:, None] * along  # and the part across it
+    bb, bc, cc = (bend * bend).sum(axis=1), (bend * carry).sum(axis=1), (carry * carry).sum(axis=1)
+    steps = np.linalg.norm(np.diff(p, axis=0), axis=1)
+    limit = (thrust * GRAVITY) ** 2
+    square = (-bc + np.sqrt(np.maximum(bc**2 - bb * (cc - limit), 0))) / np.maximum(bb, 1e-9)
+    speed = np.sqrt(np.clip(square, 1, 40**2))  # here the whole thrust only bends and carries
+    speed[0], speed[-1] = min(speed[0], real[0]), min(speed[-1], real[-1])
+    for order, sign in ((range(len(steps)), 1), (range(len(steps) - 1, -1, -1), -1)):
+        for k in order:
+            now, then = (k, k + 1) if sign > 0 else (k + 1, k)
+            x = speed[now]
+            spare = np.sqrt(max(limit - (bb[now] * x**4 + 2 * bc[now] * x**2 + cc[now]), 0))
+            gain = spare - sign * (climb[now] + drag * x)
+            speed[then] = min(speed[then], np.sqrt(max(x**2 + 2 * gain * steps[k], 1)))
+    return float((2 * steps / (speed[1:] + speed[:-1])).sum())
+
+
+def check_point(laps: list[Lap], loads: list[float]) -> str:
+    """Fly the same lines with a point. One factor between thrust limit and effort is fitted, the same for all laps."""
+    real = np.array([lap.time for lap in laps])
+
+    def off(factor: float) -> np.ndarray:
+        times = [point_time(lap, factor * load) for lap, load in zip(laps, loads, strict=True)]
+        return 100 * (np.array(times) / real - 1)
+
+    factor = brentq(lambda x: np.median(off(x)), 0.9, 1.3, xtol=0.002)
+    errors = np.abs(off(factor))
+    return (
+        f"A point on exactly the real lines of {len(laps)} laps, with a limit of {factor:.2f} x effort (fitted): "
+        f"90 % below {np.percentile(errors, 90):.1f} %, "
+        f"largest {errors.max():.1f} %, {(errors <= 3).sum()} within 3 %. "
+        f"Without the factor: median {np.median(off(1.0)):+.1f} %"
+    )
+
+
 def main(arguments: list[str]) -> int:
     laps, controls, gates, tables = [], {}, {}, {}
     for name in (f for f in RACE_FLIGHTS if f.endswith("p")):
@@ -344,7 +408,9 @@ def main(arguments: list[str]) -> int:
     if "--check" in arguments:
         print(measure_limits(laps, controls, tables), flush=True)
         later = [k for k, lap in enumerate(laps) if lap.number > 1]  # the first lap starts from the floor
-        print(check_real_lines([laps[k] for k in later], gates, [loads[k] for k in later]), flush=True)
+        flown, efforts = [laps[k] for k in later], [loads[k] for k in later]
+        print(check_point(flown, efforts), flush=True)
+        print(check_real_lines(flown, gates, efforts), flush=True)
     lap, limits, way = fastest_lap(laps, loads, gates)
     near = closest_to_frames(way, gates[lap.flight.name])
     print(

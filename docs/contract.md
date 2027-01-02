@@ -106,7 +106,9 @@ A part is explained when the lap loses 0.02 s or more against the best lap. The 
 - The thrust is at most the effort of the best lap: the root mean square of its thrust, which comes from the accelerometer and the drag. The real drone can push harder for a moment (6.3 g with full throttle), so the limit describes the pilot and not the motors.
 - The thrust direction turns with at most 13.1 rad/s. The flights stop at this value, which is the limit of the flight controller. The turn acceleration is at most 200 rad/s².
 - The drag is 0.6 1/s in all directions. The data shows 0.37 forward and 0.72 to the side.
-- The middle of the drone stays 0.3 m away from the gate frames, which are 0.3 m wide. The pilot keeps this distance in 95 % of the passes. After a pass, the whole gate is solid.
+- The middle of the drone stays 0.3 m away from the gate frames, which are 0.3 m wide. Between two steps of the search, 2 cm less are allowed. The pilot keeps this distance in 95 % of the passes. After a pass, the whole gate is solid.
+- The thrust is at least 0.2 g, because the motors never stop.
+- The gates are the gates of the flight with the best lap. The page shows the mean gates of all flights.
 - The lap stays in the room that the real laps use. It starts and ends at gate 1 with the same speed.
 - The nose points along the flight. The model does not ask if the pilot can see the next gate.
 
