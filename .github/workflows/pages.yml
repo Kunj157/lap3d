@@ -1,6 +1,6 @@
 name: Pages
 
-# Puts the viewer on GitHub Pages after each release.
+# Puts the viewer on GitHub Pages after each release, when all checks pass.
 on:
   push:
     branches: [main]
@@ -16,8 +16,14 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
+  ci:
+    uses: ./.github/workflows/ci.yml
+    permissions:
+      contents: read
+
   build:
     name: Build the viewer
+    needs: ci
     runs-on: ubuntu-24.04
     outputs:
       ready: ${{ steps.scene.outputs.ready }}
@@ -51,3 +57,24 @@ jobs:
     steps:
       - id: deploy
         uses: actions/deploy-pages@v5
+
+  live:
+    name: Test the live page
+    needs: deploy
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: web
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+      - run: npm ci
+      - run: npx playwright install --with-deps chromium
+      - run: npm run browser -- --project=chromium
+        env:
+          PAGE: https://kunj157.github.io/lap3d/

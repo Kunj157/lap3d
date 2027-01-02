@@ -1,0 +1,89 @@
+import { expect, test, type Page } from '@playwright/test'
+
+const errors: string[] = []
+
+test.beforeEach(async ({ page }) => {
+  errors.length = 0
+  page.on('pageerror', (e) => errors.push(String(e)))
+  page.on('console', (m) => m.type() === 'error' && errors.push(m.text()))
+})
+
+const open = async (page: Page) => {
+  await page.goto('./')
+  await expect(page.locator('canvas')).toBeVisible()
+}
+const button = (page: Page, name: string | RegExp) => page.getByRole('button', { name, exact: typeof name === 'string' })
+const place = async (page: Page) => Number(await page.getByRole('slider').getAttribute('aria-valuenow'))
+const openPanel = async (page: Page, name: string) => {
+  const opener = button(page, name)
+  if ((await opener.getAttribute('aria-expanded')) !== 'true') await opener.click()
+}
+
+test('plays a lap and stops', async ({ page }) => {
+  await open(page)
+  const before = await place(page)
+  await expect.poll(() => place(page)).not.toBe(before)
+  await button(page, 'Pause').click()
+  const stopped = await place(page)
+  await page.waitForTimeout(300)
+  expect(await place(page)).toBe(stopped)
+  expect(errors).toEqual([])
+})
+
+test('has 43 laps, and a picked lap shows its time', async ({ page }) => {
+  await open(page)
+  await openPanel(page, 'Laps')
+  await expect(page.locator('.lap-list li')).toHaveCount(43)
+  await button(page, /^16p, lap 4/).click()
+  await openPanel(page, 'Report')
+  await expect(page.locator('.side-panel')).toContainText('The best lap: 4.154 s')
+  expect(errors).toEqual([])
+})
+
+test('each camera draws a different picture', async ({ page }) => {
+  await open(page)
+  await button(page, 'Pause').click()
+  const pictures = new Set<string>()
+  const { width, height } = page.viewportSize()!
+  for (const name of ['Chase', 'Cockpit', 'Side', 'Track']) {
+    await button(page, name).click()
+    await expect(button(page, name)).toHaveAttribute('aria-pressed', 'true')
+    await page.waitForTimeout(2500) // the camera glides to its new place
+    const clip = { x: 0, y: height * 0.25, width, height: height * 0.25 } // only the hall, without the buttons
+    pictures.add((await page.screenshot({ clip })).toString('base64'))
+  }
+  expect(pictures.size).toBe(4)
+  expect(errors).toEqual([])
+})
+
+test('comes back after the browser took the 3D memory', async ({ page }) => {
+  await open(page)
+  await page.evaluate(() => {
+    const gl = document.querySelector('canvas')!.getContext('webgl2')!
+    gl.getExtension('WEBGL_lose_context')!.loseContext()
+  })
+  await expect(page.getByRole('alert')).toContainText('The browser stopped the 3D view')
+  await button(page, 'Show it again').click()
+  await expect(page.getByRole('alert')).toHaveCount(0)
+  await expect(page.locator('canvas')).toHaveCount(1)
+  const before = await place(page)
+  await button(page, 'Play').click()
+  await expect.poll(() => place(page)).not.toBe(before)
+})
+
+test('says so when the laps do not load', async ({ page }) => {
+  await page.route('**/race.scene', (route) => route.abort())
+  await page.goto('./')
+  await expect(page.getByRole('alert')).toContainText('The laps did not load')
+  await page.unroute('**/race.scene')
+  await button(page, 'Try again').click()
+  await expect(page.locator('canvas')).toBeVisible()
+})
+
+test('says so when the browser has no WebGL', async ({ page }) => {
+  await page.addInitScript(() => {
+    HTMLCanvasElement.prototype.getContext = () => null
+  })
+  await page.goto('./')
+  await expect(page.getByRole('alert')).toContainText('This page needs WebGL 2')
+})

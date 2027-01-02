@@ -63,3 +63,40 @@ jobs:
       - run: npm ci
       - run: npm run check
       - run: npm run build
+
+  browser:
+    name: Browser
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: web
+    strategy:
+      fail-fast: false
+      matrix:
+        project: [chromium, firefox, webkit, phone]
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+      - run: npm ci
+      - run: npx playwright install --with-deps ${{ matrix.project == 'phone' && 'webkit' || matrix.project }}
+      - run: npm run build
+      - run: npm run browser -- --project=${{ matrix.project }}
+      - if: failure()
+        uses: actions/upload-artifact@v6
+        with:
+          name: pictures-${{ matrix.project }}
+          path: web/test-results
+
+  # One name for the branch rules, for all browsers together.
+  browsers:
+    name: Browsers
+    needs: browser
+    if: always()
+    runs-on: ubuntu-24.04
+    steps:
+      - run: test "${{ needs.browser.result }}" = success
